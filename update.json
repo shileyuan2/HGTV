@@ -2,7 +2,7 @@
   "versionCode": 6,
   "versionName": "1.0.5",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.5/apk/hgtv.apk",
-  "apkSha256": "20273c3bfa03997f54931e2fe735ca2671296d1d194a031d12667afb12de4983",
+  "apkSha256": "e4a28244f0109149bf844eb7f3ec97731ec10333576794284abd004f72af8aad",
   "apkSize": 5114363,
   "force": false,
   "notes": "伪装页改为「存储管理」清理界面，口令不变（上→下→左→右）",
