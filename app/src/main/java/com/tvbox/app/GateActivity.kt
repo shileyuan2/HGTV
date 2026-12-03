@@ -1,0 +1,90 @@
+package com.tvbox.app
+
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.tvbox.app.ui.GateScreen
+import com.tvbox.app.ui.theme.TVBoxTheme
+
+/**
+ * 启动伪装页。真实界面的入口是一串方向键口令，遥控器上没有任何数字键也能用。
+ */
+class GateActivity : ComponentActivity() {
+
+    private var progress = 0
+    private var lastInputAt = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        hideSystemBars()
+        setContent {
+            TVBoxTheme {
+                GateScreen()
+            }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            progress = 0
+            return true
+        }
+        if (keyCode !in SECRET_SEQUENCE) return super.onKeyDown(keyCode, event)
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastInputAt > RESET_TIMEOUT_MS) progress = 0
+        lastInputAt = now
+        if (keyCode == SECRET_SEQUENCE[progress]) {
+            progress++
+            if (progress == SECRET_SEQUENCE.size) {
+                progress = 0
+                openApp()
+            }
+        } else {
+            progress = if (keyCode == SECRET_SEQUENCE[0]) 1 else 0
+        }
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        return if (keyCode in SECRET_SEQUENCE || keyCode == KeyEvent.KEYCODE_BACK) true
+        else super.onKeyUp(keyCode, event)
+    }
+
+    private fun openApp() {
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private companion object {
+        /** ↑ ↑ ↓ ↓ ← → ← →（遥控器方向键依次按，间隔内有效）。 */
+        val SECRET_SEQUENCE = intArrayOf(
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+        )
+        const val RESET_TIMEOUT_MS = 5_000L
+    }
+}
