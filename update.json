@@ -1,0 +1,13 @@
+{
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/main/apk/hgtv.apk",
+  "apkSha256": "",
+  "apkSize": 0,
+  "force": false,
+  "notes": "HGTV 独立版本首发（基于 YONO TV 代码分支，与 YONO TV 互不影响）",
+  "changelog": [
+    "独立品牌与包名 com.hgtv.tv，可与 YONO TV 同时安装",
+    "独立更新通道，指向本仓库 update.json 与 Release 资产"
+  ]
+}
