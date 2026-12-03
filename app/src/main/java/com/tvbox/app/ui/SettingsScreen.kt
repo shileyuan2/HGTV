@@ -135,6 +135,26 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                             onClick = actions::openTvSourceManager,
                         )
                     }
+                    SettingsGroup("更新") {
+                        SettingsSwitchRow(
+                            "启动时检查更新",
+                            settings.checkUpdatesOnStartup,
+                            actions::updateStartupUpdateCheck,
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            "立即检查更新",
+                            if (state.updateChecking) "检查中…" else "v${BuildConfig.VERSION_NAME}",
+                        ) { if (!state.updateChecking) actions.checkForAppUpdate(showError = true) }
+                        state.updateNotice?.let {
+                            Text(
+                                it,
+                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     SettingsGroup("关于") {
                         SettingsRow("版本", "v${BuildConfig.VERSION_NAME}", onClick = {})
                     }

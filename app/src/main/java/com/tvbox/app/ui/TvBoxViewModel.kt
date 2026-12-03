@@ -2,6 +2,7 @@
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tvbox.app.data.AppUpdateRepository
 import com.tvbox.app.data.AppSettingsRepository
 import com.tvbox.app.BuildConfig
 import com.tvbox.app.data.DefaultMovieRepository
@@ -22,6 +23,7 @@ import com.tvbox.app.data.getHomeCategoriesOrNull
 import com.tvbox.app.data.loadAvailableHomeCatalog
 import com.tvbox.app.data.probeHomeSources
 import com.tvbox.app.domain.AiModelConfig
+import com.tvbox.app.domain.AppUpdate
 import com.tvbox.app.domain.AppSettings
 import com.tvbox.app.domain.introSkipKey
 import com.tvbox.app.domain.withIntroSkipOverride
@@ -140,6 +142,18 @@ data class TvBoxUiState(
     val liveLineIndex: Int = 0,
     val liveLoading: Boolean = false,
     val liveError: String? = null,
+    val availableUpdate: AppUpdate? = null,
+    val updateDialogVisible: Boolean = false,
+    val updateChecking: Boolean = false,
+    val updateDownloading: Boolean = false,
+    val updateDownloadProgress: Int? = null,
+    val updateDownloadedApkPath: String? = null,
+    val updateAutoInstallPath: String? = null,
+    val updateAwaitingInstallPermission: Boolean = false,
+    val updateExporting: Boolean = false,
+    val updateExportMessage: String? = null,
+    val updateError: String? = null,
+    val updateNotice: String? = null,
     val appSettings: AppSettings = AppSettings(),
     val tvSourceEditor: TvSourceEditorState? = null,
     val appSettingsLoaded: Boolean = false,
@@ -165,6 +179,7 @@ class TvBoxViewModel(
     private val repository: MovieRepository = DefaultMovieRepository(),
     private val doubanHotRepository: DoubanHotRepository = DefaultDoubanHotRepository(),
     private val liveRepository: LiveRepository = DefaultLiveRepository(),
+    private val appUpdateRepository: AppUpdateRepository = DefaultAppUpdateRepositoryPlaceholder(),
     private val appSettingsRepository: AppSettingsRepository = DefaultAppSettingsRepositoryPlaceholder(),
     private val videoSourceCatalogRepository: VideoSourceCatalogRepository? = null,
     private val playbackHealthRepository: PlaybackHealthRepository = DefaultPlaybackHealthRepositoryPlaceholder(),
@@ -188,10 +203,14 @@ class TvBoxViewModel(
     private var tvSourcePreviewJob: Job? = null
     private var activeTvSourceForm: PhoneFormServer? = null
     private val historyWriteMutex = Mutex()
+    private var updateJob: Job? = null
+    private var updateDownloadJob: Job? = null
+    private var updateInstallStateJob: Job? = null
     private var settingsWriteJob: Job? = null
     private val playbackAgent = PlaybackAgent()
 
     init {
+        restorePendingUpdateDownload()
         val defaultApiLineId = repository.apiLines.firstOrNull()?.id.orEmpty()
         _state.update {
             it.copy(
@@ -705,6 +724,195 @@ class TvBoxViewModel(
                     _state.update { it.copy(historyItems = history) }
                 }
         }
+    }
+
+    fun checkForAppUpdate(showError: Boolean = false) {
+        updateJob?.cancel()
+        updateJob = viewModelScope.launch {
+            _state.update { it.copy(updateChecking = true, updateError = null, updateNotice = null) }
+            runCatching { appUpdateRepository.checkForUpdate(BuildConfig.VERSION_CODE.toLong()) }
+                .onSuccess { update ->
+                    _state.update {
+                        if (update == null) {
+                            // 没有新版本时必须有可见反馈，否则用户以为按钮坏了
+                            it.copy(
+                                updateChecking = false,
+                                updateNotice = "已是最新版本 v${BuildConfig.VERSION_NAME}",
+                                updateError = null,
+                            )
+                        } else if (it.updateDownloading || it.updateDownloadedApkPath != null) {
+                            it.copy(updateChecking = false)
+                        } else {
+                            it.copy(
+                                availableUpdate = update,
+                                updateDialogVisible = true,
+                                updateChecking = false,
+                                updateDownloading = false,
+                                updateDownloadProgress = null,
+                                updateDownloadedApkPath = null,
+                                updateError = null,
+                                updateNotice = null,
+                            )
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            updateChecking = false,
+                            updateNotice = null,
+                            updateDialogVisible = showError && it.availableUpdate != null,
+                            updateError = if (showError) error.userMessage() else null,
+                        )
+                    }
+                }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        if (_state.value.availableUpdate?.force == true) return
+        _state.update { it.copy(updateDialogVisible = false, updateError = null) }
+    }
+
+    fun startUpdateDownload() {
+        val update = _state.value.availableUpdate ?: return
+        if (_state.value.updateDownloading) return
+        updateDownloadJob?.cancel()
+        _state.update {
+            it.copy(updateDialogVisible = false, updateDownloading = true,
+                updateDownloadProgress = 0, updateDownloadedApkPath = null,
+                updateAutoInstallPath = null, updateAwaitingInstallPermission = false, updateError = null,
+                updateExporting = false, updateExportMessage = null)
+        }
+        updateDownloadJob = viewModelScope.launch {
+            try {
+                updateInstallStateJob?.join()
+                val apkFile = appUpdateRepository.downloadUpdate(update) { progress ->
+                    _state.update { it.copy(updateDownloadProgress = progress.takeIf { value -> value >= 0 }) }
+                }
+                val autoInstall = appUpdateRepository.shouldAutoInstall(apkFile.absolutePath)
+                val awaitingPermission = appUpdateRepository.isAwaitingInstallPermission(apkFile.absolutePath)
+                _state.update {
+                    it.copy(updateDownloading = false, updateDownloadProgress = 100,
+                        updateDownloadedApkPath = apkFile.absolutePath,
+                        updateAwaitingInstallPermission = awaitingPermission,
+                        updateAutoInstallPath = apkFile.absolutePath.takeIf { autoInstall }, updateError = null)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                _state.update {
+                    it.copy(updateDownloading = false, updateDownloadProgress = null,
+                        updateDownloadedApkPath = null, updateAutoInstallPath = null,
+                        updateAwaitingInstallPermission = false, updateError = error.userMessage())
+                }
+            }
+        }
+    }
+
+    private fun restorePendingUpdateDownload() {
+        viewModelScope.launch {
+            val pending = runCatching { appUpdateRepository.pendingDownload() }.getOrNull() ?: return@launch
+            if (_state.value.updateDownloading) return@launch
+            _state.update { it.copy(availableUpdate = pending, updateDialogVisible = false) }
+            startUpdateDownload()
+        }
+    }
+
+    fun markUpdateInstallPrompted(apkPath: String) {
+        _state.update { it.copy(updateAutoInstallPath = null, updateDialogVisible = false,
+            updateAwaitingInstallPermission = false, updateError = null) }
+        persistUpdateInstallState { appUpdateRepository.markInstallPrompted(apkPath) }
+    }
+
+    fun beginUpdateInstallAttempt(apkPath: String): Boolean {
+        if (_state.value.updateDownloadedApkPath != apkPath || _state.value.updateExporting) return false
+        // Consume only the UI event, not the persistent successful-launch marker.
+        _state.update { it.copy(updateAutoInstallPath = null, updateDialogVisible = false,
+            updateAwaitingInstallPermission = false, updateError = null) }
+        return true
+    }
+
+    fun awaitUpdateInstallPermission(apkPath: String, message: String? = null) {
+        if (_state.value.updateDownloadedApkPath != apkPath) return
+        _state.update { it.copy(updateAutoInstallPath = null, updateAwaitingInstallPermission = true,
+            updateError = message) }
+        persistUpdateInstallState { appUpdateRepository.setAwaitingInstallPermission(apkPath, true) }
+    }
+
+    fun resumeUpdateInstallAfterPermission(apkPath: String) {
+        _state.update {
+            if (it.updateDownloadedApkPath == apkPath && it.updateAwaitingInstallPermission)
+                it.copy(updateAutoInstallPath = apkPath, updateError = null) else it
+        }
+    }
+
+    fun reportUpdateInstallFailure(apkPath: String, message: String, fileMissing: Boolean = false) {
+        _state.update { it.copy(updateAutoInstallPath = null, updateAwaitingInstallPermission = false,
+            updateDownloadedApkPath = if (fileMissing) null else it.updateDownloadedApkPath, updateError = message) }
+        persistUpdateInstallState {
+            if (fileMissing) appUpdateRepository.forgetDownload(apkPath)
+            else appUpdateRepository.setAwaitingInstallPermission(apkPath, false)
+        }
+    }
+
+    fun beginUpdateApkExport(apkPath: String): Boolean {
+        if (_state.value.updateDownloadedApkPath != apkPath || _state.value.updateExporting) return false
+        _state.update { it.copy(updateAutoInstallPath = null, updateAwaitingInstallPermission = false,
+            updateExporting = true, updateExportMessage = null, updateError = null) }
+        persistUpdateInstallState { appUpdateRepository.chooseManualInstall(apkPath) }
+        return true
+    }
+
+    fun cancelUpdateApkExport(message: String = "已取消保存，安装包仍保留") {
+        _state.update { it.copy(updateExporting = false, updateExportMessage = message) }
+    }
+
+    fun saveUpdateApk(apkPath: String, destination: android.net.Uri?) {
+        _state.update { it.copy(updateExporting = true, updateExportMessage = null) }
+        viewModelScope.launch {
+            try {
+                updateInstallStateJob?.join()
+                val location = appUpdateRepository.exportUpdateApk(apkPath, destination)
+                _state.update { it.copy(updateExporting = false,
+                    updateExportMessage = "已保存：$location。请通过文件管理器打开安装") }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("HgtvUpdate", "Unable to export update APK", error)
+                _state.update { it.copy(updateExporting = false, updateExportMessage = "保存失败：${error.userMessage()}") }
+            }
+        }
+    }
+
+    private fun persistUpdateInstallState(write: suspend () -> Unit) {
+        val previous = updateInstallStateJob
+        updateInstallStateJob = viewModelScope.launch {
+            previous?.join()
+            try { write() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { android.util.Log.w("HgtvUpdate", "Unable to persist install state", error) }
+        }
+    }
+
+    fun openHistory() {
+        loadHistory()
+        _state.update { it.copy(screen = TvScreen.History) }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch {
+            runCatching { historyRepository.clearHistory() }
+                .onSuccess { history ->
+                    _state.update { it.copy(historyItems = history) }
+                }
+        }
+    }
+
+    fun updateStartupUpdateCheck(enabled: Boolean) {
+        val settings = _state.value.appSettings.copy(checkUpdatesOnStartup = enabled)
+        saveSettings(settings)
+        _state.update { it.copy(appSettings = settings) }
     }
 
     fun updatePlaybackAgentAutoSwitch(enabled: Boolean) {
@@ -1312,7 +1520,7 @@ class TvBoxViewModel(
             TvScreen.Detail -> if (_state.value.detailError != null) retryDetailRequest?.invoke()
             TvScreen.Player -> Unit
             TvScreen.Live -> refreshLive()
-            TvScreen.Settings -> Unit
+            TvScreen.Settings -> checkForAppUpdate(showError = true)
         }
     }
 
@@ -1761,6 +1969,14 @@ private fun normalizeMacCmsApiUrl(rawUrl: String): String? {
     return "$withoutQuery/"
 }
 
+
+
+private class DefaultAppUpdateRepositoryPlaceholder : AppUpdateRepository {
+    override suspend fun checkForUpdate(currentVersionCode: Long): AppUpdate? = null
+    override suspend fun downloadUpdate(update: AppUpdate, onProgress: (Int) -> Unit): java.io.File {
+        error("AppUpdateRepository is not configured")
+    }
+}
 
 private class DefaultAppSettingsRepositoryPlaceholder : AppSettingsRepository {
     override suspend fun getSettings(): AppSettings = AppSettings()

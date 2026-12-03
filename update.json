@@ -1,0 +1,13 @@
+{
+  "versionCode": 3,
+  "versionName": "1.0.2",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.2/apk/hgtv.apk",
+  "apkSha256": "",
+  "apkSize": 0,
+  "force": false,
+  "notes": "恢复 OTA 自动更新（极简版保留）",
+  "changelog": [
+    "恢复启动检查更新、OTA 下载与安装、保存安装包",
+    "镜像通道指向本仓库，与原 YONO TV 完全独立"
+  ]
+}
