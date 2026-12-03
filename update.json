@@ -2,8 +2,8 @@
   "versionCode": 3,
   "versionName": "1.0.2",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.2/apk/hgtv.apk",
-  "apkSha256": "",
-  "apkSize": 0,
+  "apkSha256": "70faf6ffe1cc0f2545f09889bfc92c11e7c3a2c4a1a63168fbe9a2b29c82991d",
+  "apkSize": 5128875,
   "force": false,
   "notes": "恢复 OTA 自动更新（极简版保留）",
   "changelog": [
