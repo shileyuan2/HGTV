@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -37,6 +38,7 @@ import com.tvbox.app.ui.TvBoxViewModel
 import com.tvbox.app.ui.TvScreen
 import com.tvbox.app.ui.theme.TVBoxTheme
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -53,6 +55,9 @@ class MainActivity : ComponentActivity() {
     private var pendingInstallPermissionAction: InstallPermissionAction? = null
     private var permissionSettingsOpen = false
     private var pendingExportApkPath: String? = null
+
+    /** 最后一次遥控器按键时间，用于 5 分钟无操作回伪装页。 */
+    private var lastInteractionAt = SystemClock.elapsedRealtime()
 
     private val saveApkLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(APK_MIME_TYPE)) { uri ->
         val path = pendingExportApkPath ?: return@registerForActivityResult
@@ -79,6 +84,7 @@ class MainActivity : ComponentActivity() {
         pendingExportApkPath = savedInstanceState?.getString("pendingExportApk")
         pendingInstallPermissionAction = savedInstanceState?.getString("pendingUpdateApk")
             ?.let { InstallPermissionAction.InstallDownloadedApk(it) }
+        startIdleGuard()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 // 部分电视系统的设置页返回时不会回调 ActivityResult。
@@ -127,12 +133,38 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) lastInteractionAt = SystemClock.elapsedRealtime()
         return super.dispatchKeyEvent(event)
     }
 
     override fun onResume() {
         super.onResume()
+        lastInteractionAt = SystemClock.elapsedRealtime()
         viewModel.syncVideoSources()
+    }
+
+    /** 5 分钟没有任何按键就退回伪装页；正在播放时不打断，避免自己看电影被踢。 */
+    private fun startIdleGuard() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                lastInteractionAt = SystemClock.elapsedRealtime()
+                while (true) {
+                    delay(15_000)
+                    val idle = SystemClock.elapsedRealtime() - lastInteractionAt
+                    if (idle >= IDLE_LOCK_MS && viewModel.state.value.screen != TvScreen.Player) {
+                        returnToGate()
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    private fun returnToGate() {
+        startActivity(Intent(this, GateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
     }
 
     private fun saveUpdateApk(apkPath: String) {
@@ -320,3 +352,5 @@ private class TvBoxViewModelFactory(
 }
 
 private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+
+private const val IDLE_LOCK_MS = 5 * 60 * 1000L

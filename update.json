@@ -1,15 +1,12 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.3",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.3/apk/hgtv.apk",
+  "versionCode": 5,
+  "versionName": "1.0.4",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.4/apk/hgtv.apk",
   "apkSha256": "6d4978c6365e5fc1fb33f13a8cea2ea98681e543a683b6da411e08ff31fbb712",
   "apkSize": 5114363,
   "force": false,
-  "notes": "启动伪装页（方向口令 上→下→左→右）；恢复扫码添加视频接口；不保留记录缓存",
+  "notes": "无操作 5 分钟自动回伪装页（播放中不打断）",
   "changelog": [
-    "新增伪装首页，方向键口令 ↑ ↓ ← → 才进主界面",
-    "应用名改为「系统更新」，齿轮图标+电视横幅",
-    "恢复扫码批量添加视频接口",
-    "搜索/观看历史/线路统计/豆瓣缓存均不落盘，设置只保留视频源"
+    "新增 5 分钟无操作自动退回伪装页，播放中不打断"
   ]
 }
