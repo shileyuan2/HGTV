@@ -19,6 +19,7 @@ import com.tvbox.app.data.PhoneFormServer
 import com.tvbox.app.data.PhoneFormSubmission
 import com.tvbox.app.data.normalizeTvSubscriptionUrl
 import com.tvbox.app.data.tvSourcePhoneForm
+import com.tvbox.app.data.videoApiConfigServer
 import com.tvbox.app.data.getHomeCategoriesOrNull
 import com.tvbox.app.data.loadAvailableHomeCatalog
 import com.tvbox.app.data.probeHomeSources
@@ -156,6 +157,10 @@ data class TvBoxUiState(
     val updateNotice: String? = null,
     val appSettings: AppSettings = AppSettings(),
     val tvSourceEditor: TvSourceEditorState? = null,
+    val videoApiConfigDialogVisible: Boolean = false,
+    val videoApiConfigServerUrl: String? = null,
+    val videoApiConfigServerError: String? = null,
+    val videoApiConfigSavedMessage: String? = null,
     val appSettingsLoaded: Boolean = false,
     val playbackHealth: PlaybackHealthSnapshot = PlaybackHealthSnapshot(),
 ) {
@@ -202,6 +207,7 @@ class TvBoxViewModel(
     private var liveJob: Job? = null
     private var tvSourcePreviewJob: Job? = null
     private var activeTvSourceForm: PhoneFormServer? = null
+    private var activeVideoConfigServer: PhoneFormServer? = null
     private val historyWriteMutex = Mutex()
     private var updateJob: Job? = null
     private var updateDownloadJob: Job? = null
@@ -1858,8 +1864,132 @@ class TvBoxViewModel(
         )?.sourceIndex ?: safeRequestedSourceIndex
     }
 
+    fun openVideoApiConfigDialog() {
+        closeVideoApiConfigDialog(stopOnly = true)
+        lateinit var server: PhoneFormServer
+        server = videoApiConfigServer(
+            scope = viewModelScope,
+            onSubmit = { submittedName, submittedUrl ->
+                withContext(Dispatchers.Main.immediate) {
+                    if (activeVideoConfigServer !== server || !server.isSessionActive ||
+                        _state.value.screen != TvScreen.Settings
+                    ) {
+                        PhoneFormSubmission.Inactive("电视已离开此配置会话，请重新扫码。")
+                    } else {
+                        applyCustomVideoApiFromPhone(submittedName, submittedUrl)?.let {
+                            PhoneFormSubmission.Invalid(it)
+                        } ?: PhoneFormSubmission.Accepted
+                    }
+                }
+            },
+            onExpired = {
+                withContext(Dispatchers.Main.immediate) {
+                    if (activeVideoConfigServer === server && _state.value.videoApiConfigSavedMessage == null) {
+                        _state.update {
+                            it.copy(videoApiConfigServerUrl = null, videoApiConfigServerError = "二维码已过期，请重新生成。")
+                        }
+                    }
+                }
+            },
+        )
+        activeVideoConfigServer = server
+        _state.update {
+            it.copy(
+                videoApiConfigDialogVisible = true,
+                videoApiConfigServerUrl = null,
+                videoApiConfigServerError = null,
+                videoApiConfigSavedMessage = null,
+            )
+        }
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { server.start() } }
+                .onSuccess { url ->
+                    if (activeVideoConfigServer === server && server.isSessionActive) {
+                        _state.update {
+                            if (it.videoApiConfigSavedMessage != null) it
+                            else it.copy(videoApiConfigServerUrl = url, videoApiConfigServerError = null)
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    if (activeVideoConfigServer === server) {
+                        _state.update {
+                            it.copy(videoApiConfigServerUrl = null, videoApiConfigServerError = "启动配置服务失败：${error.userMessage()}")
+                        }
+                    }
+                }
+        }
+    }
+
+    fun closeVideoApiConfigDialog() {
+        closeVideoApiConfigDialog(stopOnly = false)
+    }
+
+    private fun closeVideoApiConfigDialog(stopOnly: Boolean) {
+        activeVideoConfigServer?.stop()
+        activeVideoConfigServer = null
+        if (!stopOnly) {
+            _state.update {
+                it.copy(
+                    videoApiConfigDialogVisible = false,
+                    videoApiConfigServerUrl = null,
+                    videoApiConfigServerError = null,
+                    videoApiConfigSavedMessage = null,
+                )
+            }
+        }
+    }
+
+    private fun applyCustomVideoApiFromPhone(lineName: String, apiUrl: String): String? {
+        val normalizedName = lineName.trim()
+        val normalizedUrl = normalizeMacCmsApiUrl(apiUrl)
+            ?: return "请输入 http:// 或 https:// 开头的 MacCms 接口地址。"
+        if (normalizedName.isBlank()) {
+            return "接口名称需要填写。"
+        }
+
+        val customLine = CustomVideoApiLine(
+            id = customVideoApiLineId(normalizedUrl),
+            name = normalizedName,
+            baseUrl = normalizedUrl,
+        )
+        val currentSettings = _state.value.appSettings
+        val customLines = (currentSettings.customVideoApiLines
+            .filterNot { it.id == customLine.id || it.baseUrl.equals(customLine.baseUrl, ignoreCase = true) } +
+            customLine)
+        val settings = currentSettings.copy(
+            homeApiLineId = customLine.id,
+            customVideoApiLines = customLines,
+        )
+        saveSettings(settings)
+        repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
+        _state.update {
+            it.copy(
+                apiLines = repository.apiLines,
+                selectedApiLineId = customLine.id,
+                appSettings = settings,
+                selectedParentCategoryId = null,
+                selectedCategoryId = null,
+                categories = emptyList(),
+                movies = emptyList(),
+                page = 1,
+                pageCount = 1,
+                total = 0,
+                homeError = null,
+                videoApiConfigServerUrl = null,
+                videoApiConfigServerError = null,
+                videoApiConfigSavedMessage = "已添加视频接口：${customLine.name}",
+            )
+        }
+        refreshHome()
+        return null
+    }
+
     override fun onCleared() {
         closeTvSourceQr()
+        activeVideoConfigServer?.stop()
+        activeVideoConfigServer = null
         super.onCleared()
     }
 }
@@ -1941,6 +2071,10 @@ private fun TvBoxUiState.playbackHealthKeyOrNull(): String? {
 
 private fun String.normalizeAiMatchText(): String {
     return lowercase().filter { it.isLetterOrDigit() }
+}
+
+private fun customVideoApiLineId(baseUrl: String): String {
+    return "custom_" + Integer.toUnsignedString(baseUrl.lowercase().hashCode(), 36)
 }
 
 private fun normalizeMacCmsApiUrl(rawUrl: String): String? {

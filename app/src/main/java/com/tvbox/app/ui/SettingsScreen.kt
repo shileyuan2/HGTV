@@ -69,6 +69,18 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
         }
     }
 
+    if (state.videoApiConfigDialogVisible) {
+        PhoneConfigDialog(
+            title = "扫码添加视频接口",
+            instructions = "用手机扫描二维码，填写接口名称和 MacCms 地址，确认后自动同步到电视。",
+            url = state.videoApiConfigServerUrl,
+            savedMessage = state.videoApiConfigSavedMessage,
+            error = state.videoApiConfigServerError,
+            onRegenerate = actions::openVideoApiConfigDialog,
+            onClose = actions::closeVideoApiConfigDialog,
+        )
+    }
+
     state.tvSourceEditor?.let { editorState ->
         TvSourceManager(editorState, settings.tvSources.customSources, actions)
         return
@@ -118,6 +130,13 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                             enabled = state.apiLines.isNotEmpty(),
                             modifier = Modifier.focusRequester(homeSourceFocus),
                             onClick = actions::openHomeSourcePicker,
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            "扫码添加视频接口",
+                            "手机扫码",
+                            enabled = state.appSettingsLoaded,
+                            onClick = actions::openVideoApiConfigDialog,
                         )
                     }
                     SettingsGroup("电视源") {
