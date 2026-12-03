@@ -1,11 +1,5 @@
 package com.tvbox.app.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,11 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,92 +23,151 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.random.Random
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.LaunchedEffect
 
 /**
- * 启动伪装页：看起来像电视系统的联网状态页，没有任何可聚焦控件。
- * 真实入口只认方向键序列，由 GateActivity 处理。
+ * 启动伪装页：伪装成电视系统的「存储管理 / 清理」工具页。
+ * 全程没有可聚焦控件，遥控器按什么都不响应，真实入口只认方向键口令。
  */
 @Composable
 internal fun GateScreen() {
+    var progress by remember { mutableStateOf(Random.nextDouble(0.32, 0.40)) }
+    var finished by remember { mutableStateOf(false) }
     var timeText by remember { mutableStateOf(currentTime()) }
-    var dateText by remember { mutableStateOf(currentDate()) }
+
     LaunchedEffect(Unit) {
         while (true) {
-            delay(10_000)
+            delay(1_200)
+            if (!finished) {
+                progress += Random.nextDouble(0.02, 0.045)
+                if (progress >= 0.98) {
+                    progress = 1.0
+                    finished = true
+                }
+            } else {
+                delay(1_800)
+                progress = Random.nextDouble(0.32, 0.40)
+                finished = false
+            }
             timeText = currentTime()
-            dateText = currentDate()
         }
     }
 
     Box(Modifier.fillMaxSize().background(GateBackground)) {
+        Text(
+            "存储管理",
+            Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 38.dp),
+            color = GateTextPrimary,
+            fontSize = 20.sp,
+        )
+        Text(
+            timeText,
+            Modifier.align(Alignment.TopEnd).padding(end = 56.dp, top = 42.dp),
+            color = GateTextTertiary,
+            fontSize = 14.sp,
+        )
+
         Column(
-            Modifier.align(Alignment.Center),
+            Modifier.align(Alignment.Center).width(520.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            GateLoadingRing()
-            Spacer(Modifier.height(20.dp))
-            Text("网络连接中…", color = GateTextSecondary, fontSize = 15.sp)
-        }
-
-        Row(
-            Modifier.align(Alignment.TopEnd).padding(end = 44.dp, top = 34.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("已连接", color = GateTextSecondary, fontSize = 14.sp)
-        }
-
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 48.dp)) {
-            Text(timeText, color = GateTextPrimary, fontSize = 62.sp, fontWeight = FontWeight.Light)
-            Spacer(Modifier.height(6.dp))
-            Text(dateText, color = GateTextSecondary, fontSize = 16.sp)
+            StorageRing(progress = progress, finished = finished)
+            Spacer(Modifier.height(22.dp))
+            Text(
+                if (finished) "清理完成，系统状态良好" else "正在清理系统垃圾…",
+                color = GateTextSecondary,
+                fontSize = 15.sp,
+            )
+            Spacer(Modifier.height(40.dp))
+            CleanRow("系统缓存", "MB", 632, progress)
+            Spacer(Modifier.height(18.dp))
+            CleanRow("应用残留", "MB", 218, progress)
+            Spacer(Modifier.height(18.dp))
+            CleanRow("安装包", "MB", 96, progress)
         }
     }
 }
 
 @Composable
-private fun GateLoadingRing() {
-    val transition = rememberInfiniteTransition(label = "gate-ring")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
-        label = "gate-ring-angle",
-    )
-    Canvas(Modifier.size(34.dp)) {
-        drawArc(
-            color = GateTextTertiary,
-            startAngle = angle,
-            sweepAngle = 300f,
-            useCenter = false,
-            style = Stroke(width = 2.dp.toPx()),
-            topLeft = Offset.Zero,
-            size = size,
-        )
+private fun StorageRing(progress: Double, finished: Boolean) {
+    Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 3.dp.toPx()
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = GateRingTrack,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = stroke),
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+            )
+            drawArc(
+                color = GateAccent,
+                startAngle = -90f,
+                sweepAngle = (progress * 360f).toFloat(),
+                useCenter = false,
+                style = Stroke(width = stroke),
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                String.format(Locale.CHINA, "%.2f", progress * 2.0),
+                color = GateTextPrimary,
+                fontSize = 44.sp,
+                fontWeight = FontWeight.Light,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (finished) "GB 已释放" else "GB 已清理",
+                color = GateTextSecondary,
+                fontSize = 13.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CleanRow(name: String, unit: String, totalMb: Int, progress: Double) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(name, color = GateTextSecondary, fontSize = 14.sp)
+            Text(
+                "${(totalMb * progress).toInt()} $unit",
+                color = GateTextTertiary,
+                fontSize = 14.sp,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Canvas(Modifier.fillMaxWidth().height(2.dp)) {
+            drawRect(GateRingTrack, size = size.copy(height = size.height))
+            drawRect(
+                GateAccent,
+                size = Size(size.width * progress.toFloat(), size.height),
+            )
+        }
     }
 }
 
 private fun currentTime(): String = SimpleDateFormat("HH:mm", Locale.CHINA).format(Date())
 
-private fun currentDate(): String {
-    val calendar = Calendar.getInstance()
-    val weekdays = arrayOf("周日", "周一", "周二", "周三", "周四", "周五", "周六")
-    val weekday = weekdays[calendar.get(Calendar.DAY_OF_WEEK) - 1]
-    return "${calendar.get(Calendar.MONTH) + 1}月${calendar.get(Calendar.DAY_OF_MONTH)}日 $weekday"
-}
-
 private val GateBackground = Color(0xFF0E1116)
 private val GateTextPrimary = Color(0xFFE7EAF0)
-private val GateTextSecondary = Color(0xFF7C8595)
-private val GateTextTertiary = Color(0xFF4A5262)
+private val GateTextSecondary = Color(0xFF8B93A3)
+private val GateTextTertiary = Color(0xFF5F6777)
+private val GateRingTrack = Color(0xFF2A2F3A)
+private val GateAccent = Color(0xFF2FD3B4)
