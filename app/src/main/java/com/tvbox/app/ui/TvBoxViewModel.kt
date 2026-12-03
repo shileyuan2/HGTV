@@ -4,9 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tvbox.app.data.AppSettingsRepository
 import com.tvbox.app.BuildConfig
-import com.tvbox.app.data.AiRecommendationRepository
-import com.tvbox.app.data.AppUpdateRepository
-import com.tvbox.app.data.DefaultAiRecommendationRepository
 import com.tvbox.app.data.DefaultMovieRepository
 import com.tvbox.app.data.DefaultLiveRepository
 import com.tvbox.app.data.DefaultDoubanHotRepository
@@ -17,22 +14,14 @@ import com.tvbox.app.data.MovieRepository
 import com.tvbox.app.data.VideoSourceCatalogRepository
 import com.tvbox.app.data.MovieDetailUpdate
 import com.tvbox.app.data.PlaybackHealthRepository
-import com.tvbox.app.data.DefaultPlatformLiveRepository
-import com.tvbox.app.data.PlatformLiveRepository
-import com.tvbox.app.data.PlatformLiveFavoritesRepository
 import com.tvbox.app.data.PhoneFormServer
 import com.tvbox.app.data.PhoneFormSubmission
-import com.tvbox.app.data.PhoneSearchServer
-import com.tvbox.app.data.aiConfigServer
-import com.tvbox.app.data.customAiConfigServer
 import com.tvbox.app.data.userAiRequestConfigOrNull
-import com.tvbox.app.data.videoApiConfigServer
 import com.tvbox.app.data.normalizeTvSubscriptionUrl
 import com.tvbox.app.data.tvSourcePhoneForm
 import com.tvbox.app.data.getHomeCategoriesOrNull
 import com.tvbox.app.data.loadAvailableHomeCatalog
 import com.tvbox.app.data.probeHomeSources
-import com.tvbox.app.domain.AiRecommendationItem
 import com.tvbox.app.domain.AiModelConfig
 import com.tvbox.app.domain.AppSettings
 import com.tvbox.app.domain.introSkipKey
@@ -40,7 +29,6 @@ import com.tvbox.app.domain.withIntroSkipOverride
 import com.tvbox.app.domain.DeviceMode
 import com.tvbox.app.domain.AiProviders
 import com.tvbox.app.domain.ApiLine
-import com.tvbox.app.domain.AppUpdate
 import com.tvbox.app.domain.Category
 import com.tvbox.app.domain.CustomVideoApiLine
 import com.tvbox.app.domain.CustomTvSource
@@ -51,11 +39,6 @@ import com.tvbox.app.domain.PlaybackAgent
 import com.tvbox.app.domain.PlaybackAgentDecision
 import com.tvbox.app.domain.PlaybackHealthSnapshot
 import com.tvbox.app.domain.PlaybackIssueType
-import com.tvbox.app.domain.PlatformLiveCategory
-import com.tvbox.app.domain.PlatformLiveParentCategory
-import com.tvbox.app.domain.PlatformLiveRoom
-import com.tvbox.app.domain.PlatformLiveSite
-import com.tvbox.app.domain.ResolvedPlatformLiveStream
 import com.tvbox.app.domain.WatchHistoryItem
 import com.tvbox.app.domain.TvTheme
 import com.tvbox.app.domain.TvFontScale
@@ -92,28 +75,13 @@ enum class TvScreen {
     Detail,
     Player,
     Live,
-    PlatformLive,
     Settings,
-    AiRecommend,
 }
 
 enum class HomeFeedMode {
     DoubanHot,
     Catalog,
 }
-
-enum class PlatformLiveDestination {
-    Sites,
-    Favorites,
-    ParentCategories,
-    Categories,
-    Rooms,
-    Player,
-}
-
-data class AiRecommendationUiItem(
-    val recommendation: AiRecommendationItem,
-)
 
 data class HistoryResumeState(
     val item: WatchHistoryItem,
@@ -166,10 +134,6 @@ data class TvBoxUiState(
     val playerEpisodeIndex: Int = 0,
     val playerStartPositionMs: Long = 0L,
     val playerCanSkipIntro: Boolean = false,
-    val phoneSearchDialogVisible: Boolean = false,
-    val phoneSearchUrl: String? = null,
-    val phoneSearchError: String? = null,
-    val phoneSearchCompletedNonce: Int = 0,
     val playerSpeed: Float = 1f,
     val playerPlayWhenReady: Boolean = true,
     val liveChannels: List<LiveChannel> = emptyList(),
@@ -177,58 +141,10 @@ data class TvBoxUiState(
     val liveLineIndex: Int = 0,
     val liveLoading: Boolean = false,
     val liveError: String? = null,
-    val platformLiveDestination: PlatformLiveDestination = PlatformLiveDestination.Sites,
-    val platformLiveSites: List<PlatformLiveSite> = emptyList(),
-    val platformLiveFavorites: List<PlatformLiveRoom> = emptyList(),
-    val platformLiveFavoriteError: String? = null,
-    val platformLivePlayerReturnDestination: PlatformLiveDestination = PlatformLiveDestination.Rooms,
-    val platformLiveSelectedSite: PlatformLiveSite? = null,
-    val platformLiveParentCategories: List<PlatformLiveParentCategory> = emptyList(),
-    val platformLiveSelectedParentCategory: PlatformLiveParentCategory? = null,
-    val platformLiveCategories: List<PlatformLiveCategory> = emptyList(),
-    val platformLiveSelectedCategory: PlatformLiveCategory? = null,
-    val platformLiveRooms: List<PlatformLiveRoom> = emptyList(),
-    val platformLiveRoomQuery: String = "",
-    val platformLiveRoomIndex: Int = 0,
-    val platformLiveRoomPage: Int = 1,
-    val platformLiveRoomPageCount: Int = 1,
-    val platformLiveLoading: Boolean = false,
-    val platformLiveLoadingMore: Boolean = false,
-    val platformLiveLoadMoreFailed: Boolean = false,
-    val platformLiveResolving: Boolean = false,
-    val platformLiveError: String? = null,
-    val platformLiveStream: ResolvedPlatformLiveStream? = null,
-    val availableUpdate: AppUpdate? = null,
-    val updateDialogVisible: Boolean = false,
-    val updateChecking: Boolean = false,
-    val updateDownloading: Boolean = false,
-    val updateDownloadProgress: Int? = null,
-    val updateDownloadedApkPath: String? = null,
-    val updateAutoInstallPath: String? = null,
-    val updateAwaitingInstallPermission: Boolean = false,
-    val updateExporting: Boolean = false,
-    val updateExportMessage: String? = null,
-    val updateError: String? = null,
-    val updateNotice: String? = null,
     val appSettings: AppSettings = AppSettings(),
     val tvSourceEditor: TvSourceEditorState? = null,
     val appSettingsLoaded: Boolean = false,
     val playbackHealth: PlaybackHealthSnapshot = PlaybackHealthSnapshot(),
-    val aiQuery: String = "",
-    val aiTitle: String = "推荐",
-    val aiResults: List<AiRecommendationUiItem> = emptyList(),
-    val aiLoading: Boolean = false,
-    val aiVoiceListening: Boolean = false,
-    val aiError: String? = null,
-    val aiResolvingKeyword: String? = null,
-    val aiConfigDialogVisible: Boolean = false,
-    val aiConfigServerUrl: String? = null,
-    val aiConfigServerError: String? = null,
-    val aiConfigSavedMessage: String? = null,
-    val videoApiConfigDialogVisible: Boolean = false,
-    val videoApiConfigServerUrl: String? = null,
-    val videoApiConfigServerError: String? = null,
-    val videoApiConfigSavedMessage: String? = null,
 ) {
     val canLoadMore: Boolean
         get() = page < pageCount && homeError == null && !homeLoading && !loadingMore
@@ -242,38 +158,18 @@ data class TvBoxUiState(
     val selectedApiLine: ApiLine?
         get() = apiLines.firstOrNull { it.id == selectedApiLineId }
 
-    val visiblePlatformLiveRooms: List<PlatformLiveRoom>
-        get() = if (platformLiveRoomQuery.isBlank()) platformLiveRooms else platformLiveRooms.filter { room ->
-            room.anchor.contains(platformLiveRoomQuery, ignoreCase = true) ||
-                room.title.contains(platformLiveRoomQuery, ignoreCase = true)
-        }
-
     val preferredHomeApiLine: ApiLine?
         get() = apiLines.firstOrNull { it.id == appSettings.homeApiLineId }
-
-    internal val aiConfigured: Boolean
-        get() = appSettings.userAiRequestConfigOrNull() != null
-
-    internal val showCinemaNavigation: Boolean
-        get() = appSettings.theme == TvTheme.Cinema && when (screen) {
-            TvScreen.Live, TvScreen.Player, TvScreen.PlatformLive -> false
-            else -> true
-        }
 }
 
 class TvBoxViewModel(
     private val repository: MovieRepository = DefaultMovieRepository(),
     private val doubanHotRepository: DoubanHotRepository = DefaultDoubanHotRepository(),
     private val liveRepository: LiveRepository = DefaultLiveRepository(),
-    private val platformLiveRepository: PlatformLiveRepository = DefaultPlatformLiveRepository(),
-    private val aiRecommendationRepository: AiRecommendationRepository = DefaultAiRecommendationRepository(),
-    private val appUpdateRepository: AppUpdateRepository = DefaultAppUpdateRepositoryPlaceholder(),
     private val appSettingsRepository: AppSettingsRepository = DefaultAppSettingsRepositoryPlaceholder(),
     private val videoSourceCatalogRepository: VideoSourceCatalogRepository? = null,
     private val playbackHealthRepository: PlaybackHealthRepository = DefaultPlaybackHealthRepositoryPlaceholder(),
     private val historyRepository: HistoryRepository,
-    private val platformLiveFavoritesRepository: PlatformLiveFavoritesRepository,
-    private val platformLiveServiceUrl: String = BuildConfig.PLATFORM_LIVE_SERVICE_URL,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(TvBoxUiState())
@@ -292,26 +188,11 @@ class TvBoxViewModel(
     private var liveJob: Job? = null
     private var tvSourcePreviewJob: Job? = null
     private var activeTvSourceForm: PhoneFormServer? = null
-    private var platformLiveJob: Job? = null
-    private var platformLiveResolveJob: Job? = null
-    private var platformLiveRecoveryCount = 0
-    private var platformLiveRecoveryInProgress = false
-    private val platformLiveFavoritesMutex = Mutex()
     private val historyWriteMutex = Mutex()
-    private var aiJob: Job? = null
-    private var updateJob: Job? = null
-    private var updateDownloadJob: Job? = null
-    private var updateInstallStateJob: Job? = null
     private var settingsWriteJob: Job? = null
-    private var activeAiConfigServer: PhoneFormServer? = null
-    private var activeVideoConfigServer: PhoneFormServer? = null
-    private var phoneSearchServer: PhoneSearchServer? = null
-    private var phoneSearchStartJob: Job? = null
-    private var phoneSearchGeneration = 0L
     private val playbackAgent = PlaybackAgent()
 
     init {
-        restorePendingUpdateDownload()
         val defaultApiLineId = repository.apiLines.firstOrNull()?.id.orEmpty()
         _state.update {
             it.copy(
@@ -319,7 +200,6 @@ class TvBoxViewModel(
                 selectedApiLineId = defaultApiLineId,
             )
         }
-        loadPlatformLiveFavorites()
         viewModelScope.launch {
             val settings = runCatching { appSettingsRepository.getSettings() }
                 .getOrDefault(AppSettings())
@@ -349,9 +229,6 @@ class TvBoxViewModel(
             } else {
                 _state.update { it.copy(homeSourcePicker = HomeSourcePickerState(onboarding = true)) }
                 startHomeSourceProbe()
-            }
-            if (settings.checkUpdatesOnStartup) {
-                checkForAppUpdate()
             }
         }
     }
@@ -579,8 +456,6 @@ class TvBoxViewModel(
             it.copy(
                 screen = TvScreen.Home,
                 detailReturnScreen = TvScreen.Home,
-                platformLiveDestination = PlatformLiveDestination.Sites,
-                platformLiveStream = null,
             )
         }
         if (applyPendingVideoSources()) refreshHome()
@@ -590,10 +465,6 @@ class TvBoxViewModel(
         _state.update { it.copy(screen = TvScreen.Search, searchError = null) }
     }
 
-    fun openAiRecommend() {
-        _state.update { it.copy(screen = TvScreen.AiRecommend, aiVoiceListening = false, aiError = null) }
-    }
-
     fun openLive() {
         _state.update { it.copy(screen = TvScreen.Live, liveError = null) }
         if (_state.value.liveChannels.isEmpty()) {
@@ -601,32 +472,8 @@ class TvBoxViewModel(
         }
     }
 
-    fun openPlatformLive() {
-        _state.update {
-            it.copy(
-                screen = TvScreen.PlatformLive,
-                platformLiveDestination = PlatformLiveDestination.Sites,
-                platformLiveError = null,
-                platformLiveStream = null,
-            )
-        }
-        if (platformLiveServiceUrl.isBlank()) {
-            _state.update {
-                it.copy(platformLiveError = "测试服务未配置，请使用 TVBOX_PLATFORM_LIVE_SERVICE_URL 构建 APK")
-            }
-        } else if (_state.value.platformLiveSites.isEmpty()) {
-            loadPlatformLiveSites()
-        } else {
-            returnToPlatformLiveBrowse()
-        }
-    }
-
     fun openSettings() {
         openSettings(returnTo = TvScreen.Home)
-    }
-
-    fun openAiSettings() {
-        if (_state.value.screen == TvScreen.AiRecommend) openSettings(returnTo = TvScreen.AiRecommend)
     }
 
     private fun openSettings(returnTo: TvScreen) {
@@ -847,190 +694,6 @@ class TvBoxViewModel(
         _state.update { state -> state.copy(tvSourceEditor = state.tvSourceEditor?.let(transform)) }
     }
 
-    fun refreshPlatformLive() {
-        val current = _state.value
-        when (current.platformLiveDestination) {
-            PlatformLiveDestination.Sites -> loadPlatformLiveSites()
-            PlatformLiveDestination.Favorites -> loadPlatformLiveFavorites()
-            PlatformLiveDestination.ParentCategories, PlatformLiveDestination.Categories -> {
-                current.platformLiveSelectedSite?.let(::loadPlatformLiveCategories)
-            }
-            PlatformLiveDestination.Rooms -> _state.value.platformLiveSelectedCategory?.let {
-                loadPlatformLiveRooms(it, reset = true)
-            }
-            PlatformLiveDestination.Player -> resolvePlatformLiveRoom(forceRefresh = true)
-        }
-    }
-
-    fun checkForAppUpdate(showError: Boolean = false) {
-        updateJob?.cancel()
-        updateJob = viewModelScope.launch {
-            _state.update { it.copy(updateChecking = true, updateError = null, updateNotice = null) }
-            runCatching { appUpdateRepository.checkForUpdate(BuildConfig.VERSION_CODE.toLong()) }
-                .onSuccess { update ->
-                    _state.update {
-                        if (update == null) {
-                            // 没有新版本时必须有可见反馈，否则用户以为按钮坏了
-                            it.copy(
-                                updateChecking = false,
-                                updateNotice = "已是最新版本 v${BuildConfig.VERSION_NAME}",
-                                updateError = null,
-                            )
-                        } else if (it.updateDownloading || it.updateDownloadedApkPath != null) {
-                            it.copy(updateChecking = false)
-                        } else {
-                            it.copy(
-                                availableUpdate = update,
-                                updateDialogVisible = true,
-                                updateChecking = false,
-                                updateDownloading = false,
-                                updateDownloadProgress = null,
-                                updateDownloadedApkPath = null,
-                                updateError = null,
-                                updateNotice = null,
-                            )
-                        }
-                    }
-                }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(
-                            updateChecking = false,
-                            updateNotice = null,
-                            updateDialogVisible = showError && it.availableUpdate != null,
-                            updateError = if (showError) error.userMessage() else null,
-                        )
-                    }
-                }
-        }
-    }
-
-    fun dismissUpdateDialog() {
-        if (_state.value.availableUpdate?.force == true) return
-        _state.update { it.copy(updateDialogVisible = false, updateError = null) }
-    }
-
-    fun startUpdateDownload() {
-        val update = _state.value.availableUpdate ?: return
-        if (_state.value.updateDownloading) return
-        updateDownloadJob?.cancel()
-        _state.update {
-            it.copy(updateDialogVisible = false, updateDownloading = true,
-                updateDownloadProgress = 0, updateDownloadedApkPath = null,
-                updateAutoInstallPath = null, updateAwaitingInstallPermission = false, updateError = null,
-                updateExporting = false, updateExportMessage = null)
-        }
-        updateDownloadJob = viewModelScope.launch {
-            try {
-                updateInstallStateJob?.join()
-                val apkFile = appUpdateRepository.downloadUpdate(update) { progress ->
-                    _state.update { it.copy(updateDownloadProgress = progress.takeIf { value -> value >= 0 }) }
-                }
-                val autoInstall = appUpdateRepository.shouldAutoInstall(apkFile.absolutePath)
-                val awaitingPermission = appUpdateRepository.isAwaitingInstallPermission(apkFile.absolutePath)
-                _state.update {
-                    it.copy(updateDownloading = false, updateDownloadProgress = 100,
-                        updateDownloadedApkPath = apkFile.absolutePath,
-                        updateAwaitingInstallPermission = awaitingPermission,
-                        updateAutoInstallPath = apkFile.absolutePath.takeIf { autoInstall }, updateError = null)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Throwable) {
-                _state.update {
-                    it.copy(updateDownloading = false, updateDownloadProgress = null,
-                        updateDownloadedApkPath = null, updateAutoInstallPath = null,
-                        updateAwaitingInstallPermission = false, updateError = error.userMessage())
-                }
-            }
-        }
-    }
-
-    private fun restorePendingUpdateDownload() {
-        viewModelScope.launch {
-            val pending = runCatching { appUpdateRepository.pendingDownload() }.getOrNull() ?: return@launch
-            if (_state.value.updateDownloading) return@launch
-            _state.update { it.copy(availableUpdate = pending, updateDialogVisible = false) }
-            startUpdateDownload()
-        }
-    }
-
-    fun markUpdateInstallPrompted(apkPath: String) {
-        _state.update { it.copy(updateAutoInstallPath = null, updateDialogVisible = false,
-            updateAwaitingInstallPermission = false, updateError = null) }
-        persistUpdateInstallState { appUpdateRepository.markInstallPrompted(apkPath) }
-    }
-
-    fun beginUpdateInstallAttempt(apkPath: String): Boolean {
-        if (_state.value.updateDownloadedApkPath != apkPath || _state.value.updateExporting) return false
-        // Consume only the UI event, not the persistent successful-launch marker.
-        _state.update { it.copy(updateAutoInstallPath = null, updateDialogVisible = false,
-            updateAwaitingInstallPermission = false, updateError = null) }
-        return true
-    }
-
-    fun awaitUpdateInstallPermission(apkPath: String, message: String? = null) {
-        if (_state.value.updateDownloadedApkPath != apkPath) return
-        _state.update { it.copy(updateAutoInstallPath = null, updateAwaitingInstallPermission = true,
-            updateError = message) }
-        persistUpdateInstallState { appUpdateRepository.setAwaitingInstallPermission(apkPath, true) }
-    }
-
-    fun resumeUpdateInstallAfterPermission(apkPath: String) {
-        _state.update {
-            if (it.updateDownloadedApkPath == apkPath && it.updateAwaitingInstallPermission)
-                it.copy(updateAutoInstallPath = apkPath, updateError = null) else it
-        }
-    }
-
-    fun reportUpdateInstallFailure(apkPath: String, message: String, fileMissing: Boolean = false) {
-        _state.update { it.copy(updateAutoInstallPath = null, updateAwaitingInstallPermission = false,
-            updateDownloadedApkPath = if (fileMissing) null else it.updateDownloadedApkPath, updateError = message) }
-        persistUpdateInstallState {
-            if (fileMissing) appUpdateRepository.forgetDownload(apkPath)
-            else appUpdateRepository.setAwaitingInstallPermission(apkPath, false)
-        }
-    }
-
-    fun beginUpdateApkExport(apkPath: String): Boolean {
-        if (_state.value.updateDownloadedApkPath != apkPath || _state.value.updateExporting) return false
-        _state.update { it.copy(updateAutoInstallPath = null, updateAwaitingInstallPermission = false,
-            updateExporting = true, updateExportMessage = null, updateError = null) }
-        persistUpdateInstallState { appUpdateRepository.chooseManualInstall(apkPath) }
-        return true
-    }
-
-    fun cancelUpdateApkExport(message: String = "已取消保存，安装包仍保留") {
-        _state.update { it.copy(updateExporting = false, updateExportMessage = message) }
-    }
-
-    fun saveUpdateApk(apkPath: String, destination: android.net.Uri?) {
-        _state.update { it.copy(updateExporting = true, updateExportMessage = null) }
-        viewModelScope.launch {
-            try {
-                updateInstallStateJob?.join()
-                val location = appUpdateRepository.exportUpdateApk(apkPath, destination)
-                _state.update { it.copy(updateExporting = false,
-                    updateExportMessage = "已保存：$location。请通过文件管理器打开安装") }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                android.util.Log.w("HgtvUpdate", "Unable to export update APK", error)
-                _state.update { it.copy(updateExporting = false, updateExportMessage = "保存失败：${error.userMessage()}") }
-            }
-        }
-    }
-
-    private fun persistUpdateInstallState(write: suspend () -> Unit) {
-        val previous = updateInstallStateJob
-        updateInstallStateJob = viewModelScope.launch {
-            previous?.join()
-            try { write() }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { android.util.Log.w("HgtvUpdate", "Unable to persist install state", error) }
-        }
-    }
-
     fun openHistory() {
         loadHistory()
         _state.update { it.copy(screen = TvScreen.History) }
@@ -1045,12 +708,6 @@ class TvBoxViewModel(
         }
     }
 
-    fun updateStartupUpdateCheck(enabled: Boolean) {
-        val settings = _state.value.appSettings.copy(checkUpdatesOnStartup = enabled)
-        saveSettings(settings)
-        _state.update { it.copy(appSettings = settings) }
-    }
-
     fun updatePlaybackAgentAutoSwitch(enabled: Boolean) {
         val settings = _state.value.appSettings.copy(playbackAgentAutoSwitchEnabled = enabled)
         saveSettings(settings)
@@ -1063,440 +720,8 @@ class TvBoxViewModel(
         _state.update { it.copy(appSettings = settings) }
     }
 
-    fun updateAiProvider(providerId: String) {
-        val provider = AiProviders.find(providerId)
-        val current = _state.value.appSettings
-        if (current.aiProviderId == provider.id) return
-        closeAiConfigDialog()
-        val settings = current.copy(aiProviderId = provider.id)
-        saveSettings(settings)
-        _state.update { it.copy(appSettings = settings, aiError = null) }
-    }
-
-    fun openAiConfigDialog() {
-        closeAiConfigDialog(stopOnly = true)
-        val current = _state.value.appSettings
-        val provider = AiProviders.find(current.aiProviderId)
-        lateinit var server: PhoneFormServer
-        suspend fun acceptConfig(update: (AppSettings) -> AppSettings): PhoneFormSubmission =
-            withContext(Dispatchers.Main.immediate) {
-                val state = _state.value
-                if (activeAiConfigServer !== server || !server.isSessionActive ||
-                    state.screen != TvScreen.Settings || AiProviders.find(state.appSettings.aiProviderId) != provider
-                ) {
-                    PhoneFormSubmission.Inactive("电视已离开此配置会话，请重新扫码。")
-                } else {
-                    val settings = update(state.appSettings)
-                    saveSettings(settings)
-                    _state.update {
-                        it.copy(
-                            appSettings = settings,
-                            aiError = null,
-                            aiConfigServerUrl = null,
-                            aiConfigServerError = null,
-                            aiConfigSavedMessage = "大模型配置已保存。",
-                        )
-                    }
-                    PhoneFormSubmission.Accepted
-                }
-            }
-        val onExpired: suspend () -> Unit = {
-            withContext(Dispatchers.Main.immediate) {
-                if (activeAiConfigServer === server && _state.value.aiConfigSavedMessage == null) {
-                    _state.update {
-                        it.copy(aiConfigServerUrl = null, aiConfigServerError = "二维码已过期，请重新生成。")
-                    }
-                }
-            }
-        }
-        server = if (provider.isCustom) {
-            customAiConfigServer(
-                scope = viewModelScope,
-                saved = current.customAiConfig,
-                onSubmit = { config -> acceptConfig { it.copy(customAiConfig = config) } },
-                onExpired = onExpired,
-            )
-        } else {
-            aiConfigServer(
-                scope = viewModelScope,
-                provider = provider,
-                modelName = current.aiModelConfigs[provider.id]?.modelId.orEmpty().ifBlank { provider.defaultModel },
-                onSubmit = { model, apiKey ->
-                    acceptConfig {
-                        it.copy(aiModelConfigs = it.aiModelConfigs + (provider.id to AiModelConfig(model, apiKey)))
-                    }
-                },
-                onExpired = onExpired,
-            )
-        }
-        activeAiConfigServer = server
-        _state.update {
-            it.copy(
-                aiConfigDialogVisible = true,
-                aiConfigServerUrl = null,
-                aiConfigServerError = null,
-                aiConfigSavedMessage = null,
-            )
-        }
-        viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { server.start() } }.onSuccess { url ->
-                if (activeAiConfigServer === server && server.isSessionActive) {
-                    _state.update {
-                        if (it.aiConfigSavedMessage != null) it
-                        else it.copy(aiConfigServerUrl = url, aiConfigServerError = null)
-                    }
-                }
-            }.onFailure { error ->
-                if (error is CancellationException) throw error
-                if (activeAiConfigServer === server) {
-                    _state.update {
-                        it.copy(aiConfigServerUrl = null, aiConfigServerError = "启动配置服务失败：${error.userMessage()}")
-                    }
-                }
-            }
-        }
-    }
-
-    fun closeAiConfigDialog() {
-        closeAiConfigDialog(stopOnly = false)
-    }
-
-    fun openVideoApiConfigDialog() {
-        closeVideoApiConfigDialog(stopOnly = true)
-        lateinit var server: PhoneFormServer
-        server = videoApiConfigServer(
-            scope = viewModelScope,
-            onSubmit = { submittedName, submittedUrl ->
-                withContext(Dispatchers.Main.immediate) {
-                    if (activeVideoConfigServer !== server || !server.isSessionActive ||
-                        _state.value.screen != TvScreen.Settings
-                    ) {
-                        PhoneFormSubmission.Inactive("电视已离开此配置会话，请重新扫码。")
-                    } else {
-                        applyCustomVideoApiFromPhone(submittedName, submittedUrl)?.let {
-                            PhoneFormSubmission.Invalid(it)
-                        } ?: PhoneFormSubmission.Accepted
-                    }
-                }
-            },
-            onExpired = {
-                withContext(Dispatchers.Main.immediate) {
-                    if (activeVideoConfigServer === server && _state.value.videoApiConfigSavedMessage == null) {
-                        _state.update {
-                            it.copy(videoApiConfigServerUrl = null, videoApiConfigServerError = "二维码已过期，请重新生成。")
-                        }
-                    }
-                }
-            },
-        )
-        activeVideoConfigServer = server
-        _state.update {
-            it.copy(
-                videoApiConfigDialogVisible = true,
-                videoApiConfigServerUrl = null,
-                videoApiConfigServerError = null,
-                videoApiConfigSavedMessage = null,
-            )
-        }
-        viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { server.start() } }
-                .onSuccess { url ->
-                    if (activeVideoConfigServer === server && server.isSessionActive) {
-                        _state.update {
-                            if (it.videoApiConfigSavedMessage != null) it
-                            else it.copy(videoApiConfigServerUrl = url, videoApiConfigServerError = null)
-                        }
-                    }
-                }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    if (activeVideoConfigServer === server) {
-                        _state.update {
-                            it.copy(videoApiConfigServerUrl = null, videoApiConfigServerError = "启动配置服务失败：${error.userMessage()}")
-                        }
-                    }
-                }
-        }
-    }
-
-    fun closeVideoApiConfigDialog() {
-        closeVideoApiConfigDialog(stopOnly = false)
-    }
-
-    private fun closeAiConfigDialog(stopOnly: Boolean) {
-        activeAiConfigServer?.stop()
-        activeAiConfigServer = null
-        if (!stopOnly) {
-            _state.update {
-                it.copy(
-                    aiConfigDialogVisible = false,
-                    aiConfigServerUrl = null,
-                    aiConfigServerError = null,
-                    aiConfigSavedMessage = null,
-                )
-            }
-        }
-    }
-
-    private fun closeVideoApiConfigDialog(stopOnly: Boolean) {
-        activeVideoConfigServer?.stop()
-        activeVideoConfigServer = null
-        if (!stopOnly) {
-            _state.update {
-                it.copy(
-                    videoApiConfigDialogVisible = false,
-                    videoApiConfigServerUrl = null,
-                    videoApiConfigServerError = null,
-                    videoApiConfigSavedMessage = null,
-                )
-            }
-        }
-    }
-
-    private fun applyCustomVideoApiFromPhone(lineName: String, apiUrl: String): String? {
-        val normalizedName = lineName.trim()
-        val normalizedUrl = normalizeMacCmsApiUrl(apiUrl)
-            ?: return "请输入 http:// 或 https:// 开头的 MacCms 接口地址。"
-        if (normalizedName.isBlank()) {
-            return "接口名称需要填写。"
-        }
-
-        val customLine = CustomVideoApiLine(
-            id = customVideoApiLineId(normalizedUrl),
-            name = normalizedName,
-            baseUrl = normalizedUrl,
-        )
-        val currentSettings = _state.value.appSettings
-        val customLines = (currentSettings.customVideoApiLines
-            .filterNot { it.id == customLine.id || it.baseUrl.equals(customLine.baseUrl, ignoreCase = true) } +
-            customLine)
-        val settings = currentSettings.copy(
-            homeApiLineId = customLine.id,
-            customVideoApiLines = customLines,
-        )
-        saveSettings(settings)
-        repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
-        _state.update {
-            it.copy(
-                apiLines = repository.apiLines,
-                selectedApiLineId = customLine.id,
-                appSettings = settings,
-                selectedParentCategoryId = null,
-                selectedCategoryId = null,
-                categories = emptyList(),
-                movies = emptyList(),
-                page = 1,
-                pageCount = 1,
-                total = 0,
-                homeError = null,
-                videoApiConfigServerUrl = null,
-                videoApiConfigServerError = null,
-                videoApiConfigSavedMessage = "已添加视频接口：${customLine.name}",
-            )
-        }
-        refreshHome()
-        return null
-    }
-
     fun updateSearchQuery(query: String) {
         _state.update { it.copy(searchQuery = query) }
-    }
-
-    fun openPhoneSearchDialog() {
-        closePhoneSearchDialog()
-        if (_state.value.screen != TvScreen.Search) return
-        val generation = phoneSearchGeneration
-        _state.update { it.copy(phoneSearchDialogVisible = true) }
-        val server = PhoneSearchServer(viewModelScope,
-            onSubmit = { query ->
-                withContext(Dispatchers.Main.immediate) {
-                    if (generation != phoneSearchGeneration || !_state.value.phoneSearchDialogVisible ||
-                        _state.value.screen != TvScreen.Search || phoneSearchServer?.isSessionActive != true)
-                        "扫码窗口已关闭或过期，请重新扫码。"
-                    else { updateSearchQuery(query); submitSearch(); null }
-                }
-            },
-            onDelivered = {
-                withContext(Dispatchers.Main.immediate) {
-                    if (generation == phoneSearchGeneration) {
-                        _state.update { it.copy(phoneSearchCompletedNonce = it.phoneSearchCompletedNonce + 1) }
-                        closePhoneSearchDialog()
-                    }
-                }
-            },
-            onExpired = {
-                withContext(Dispatchers.Main.immediate) {
-                    if (generation == phoneSearchGeneration) _state.update {
-                        it.copy(phoneSearchUrl = null, phoneSearchError = "二维码已过期，请重新生成。")
-                    }
-                }
-            },
-        )
-        phoneSearchServer = server
-        phoneSearchStartJob = viewModelScope.launch {
-            try {
-                val session = withContext(Dispatchers.IO) { server.start() }
-                if (generation != phoneSearchGeneration) server.stop()
-                else _state.update { it.copy(phoneSearchUrl = session.url) }
-            } catch (cancelled: CancellationException) {
-                server.stop()
-                throw cancelled
-            } catch (error: Exception) {
-                server.stop()
-                if (generation == phoneSearchGeneration) _state.update { it.copy(phoneSearchError = error.userMessage()) }
-            }
-        }
-    }
-
-    fun closePhoneSearchDialog() {
-        phoneSearchGeneration++
-        phoneSearchStartJob?.cancel()
-        phoneSearchStartJob = null
-        phoneSearchServer?.stop()
-        phoneSearchServer = null
-        _state.update { it.copy(phoneSearchDialogVisible = false, phoneSearchUrl = null, phoneSearchError = null) }
-    }
-
-    /** 离开找片页时清空输入框，避免下一次进来还挂着上一次的关键词。 */
-    fun clearAiQuery() {
-        _state.update { if (it.aiQuery.isEmpty()) it else it.copy(aiQuery = "") }
-    }
-
-    fun updateAiQuery(query: String) {
-        _state.update { it.copy(aiQuery = query, aiVoiceListening = false, aiError = null) }
-    }
-
-    fun submitAiRecommendation() {
-        submitAiRecommendation(query = _state.value.aiQuery)
-    }
-
-    fun submitAiRecommendation(query: String) {
-        submitAiRecommendationInternal(query = query, refreshBatch = false)
-    }
-
-    fun refreshAiRecommendationBatch() {
-        submitAiRecommendationInternal(query = _state.value.aiQuery, refreshBatch = true)
-    }
-
-    fun showAiMessage(message: String) {
-        _state.update {
-            it.copy(
-                screen = TvScreen.AiRecommend,
-                aiLoading = false,
-                aiVoiceListening = false,
-                aiResolvingKeyword = null,
-                aiError = message,
-            )
-        }
-    }
-
-    fun startAiVoiceListening() {
-        _state.update {
-            it.copy(
-                screen = TvScreen.AiRecommend,
-                aiLoading = false,
-                aiVoiceListening = true,
-                aiResolvingKeyword = null,
-                aiError = null,
-            )
-        }
-    }
-
-    private fun submitAiRecommendationInternal(query: String, refreshBatch: Boolean) {
-        val config = _state.value.appSettings.userAiRequestConfigOrNull() ?: return
-        val trimmedQuery = query.trim()
-        if (trimmedQuery.isBlank()) {
-            _state.update { it.copy(aiVoiceListening = false, aiResults = emptyList(), aiError = "请输入找片需求") }
-            return
-        }
-        val excludedNames = if (refreshBatch) {
-            _state.value.aiResults.map { it.recommendation.name }
-        } else {
-            emptyList()
-        }
-        val requestQuery = buildAiRecommendationRequest(trimmedQuery, excludedNames)
-        aiJob?.cancel()
-        aiJob = viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    aiQuery = trimmedQuery,
-                    aiLoading = true,
-                    aiVoiceListening = false,
-                    aiError = null,
-                    aiResults = emptyList(),
-                    aiResolvingKeyword = null,
-                    aiTitle = if (refreshBatch) "AI 正在换一批" else "AI 正在找片",
-                )
-            }
-            runCatching {
-                val recommendations = aiRecommendationRepository.getRecommendations(
-                    query = requestQuery,
-                    userConfig = config,
-                )
-                recommendations.title to recommendations.items.map { AiRecommendationUiItem(recommendation = it) }
-            }.onSuccess { (title, items) ->
-                _state.update {
-                    it.copy(
-                        aiLoading = false,
-                        aiVoiceListening = false,
-                        aiTitle = title.ifBlank { "AI 推荐" },
-                        aiResults = items,
-                        aiError = if (items.isEmpty()) "AI 没有返回可展示的推荐" else null,
-                    )
-                }
-            }.onFailure { error ->
-                _state.update {
-                    it.copy(
-                        aiLoading = false,
-                        aiVoiceListening = false,
-                        aiResults = emptyList(),
-                        aiResolvingKeyword = null,
-                        aiError = error.userMessage(),
-                    )
-                }
-            }
-        }
-    }
-
-    fun openAiRecommendation(item: AiRecommendationItem) {
-        val keyword = item.searchKeyword.ifBlank { item.name }.trim()
-        if (keyword.isBlank()) {
-            _state.update { it.copy(aiError = "暂无该视频资源") }
-            return
-        }
-        aiJob?.cancel()
-        aiJob = viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    aiError = null,
-                    aiResolvingKeyword = keyword,
-                )
-            }
-            runCatching { findPlayableMovie(item) }
-                .onSuccess { movie ->
-                    if (movie == null) {
-                        _state.update {
-                            it.copy(
-                                screen = TvScreen.AiRecommend,
-                                aiResolvingKeyword = null,
-                                aiError = "暂无该视频资源",
-                            )
-                        }
-                    } else {
-                        _state.update { it.copy(aiResolvingKeyword = null, aiError = null) }
-                        openDetail(movie.id)
-                    }
-                }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(
-                            screen = TvScreen.AiRecommend,
-                            aiResolvingKeyword = null,
-                            aiError = error.userMessage(),
-                        )
-                    }
-                }
-        }
     }
 
     fun openDoubanHotDetail(item: DoubanHotItem) {
@@ -1595,7 +820,6 @@ class TvBoxViewModel(
         retryDetailRequest = { openDetail(movieId, apiLineId) }
         val current = _state.value
         val returnScreen = when (current.screen) {
-            TvScreen.AiRecommend -> TvScreen.AiRecommend
             TvScreen.Search -> TvScreen.Search
             TvScreen.History -> TvScreen.History
             TvScreen.Detail -> current.detailReturnScreen
@@ -1994,225 +1218,6 @@ class TvBoxViewModel(
         return true
     }
 
-    private fun switchPlatformLiveSite(site: PlatformLiveSite) {
-        _state.update {
-            it.copy(
-                screen = TvScreen.PlatformLive,
-                platformLiveDestination = PlatformLiveDestination.ParentCategories,
-                platformLiveSelectedSite = site,
-                platformLiveParentCategories = emptyList(),
-                platformLiveSelectedParentCategory = null,
-                platformLiveSelectedCategory = null,
-                platformLiveCategories = emptyList(),
-                platformLiveRooms = emptyList(),
-                platformLiveRoomIndex = 0,
-                platformLiveRoomQuery = "",
-                platformLiveRoomPage = 1,
-                platformLiveRoomPageCount = 1,
-                platformLiveLoading = platformLiveServiceUrl.isNotBlank(),
-                platformLiveLoadingMore = false,
-                platformLiveLoadMoreFailed = false,
-                platformLiveError = null,
-                platformLiveStream = null,
-            )
-        }
-        loadPlatformLiveCategories(site)
-    }
-
-    fun selectPlatformLiveSite(site: PlatformLiveSite) {
-        val current = _state.value
-        if (current.platformLiveSelectedSite?.id == site.id) {
-            when {
-                current.platformLiveDestination == PlatformLiveDestination.Favorites -> returnToPlatformLiveBrowse()
-                current.platformLiveError == null -> Unit
-                else -> refreshPlatformLive()
-            }
-        } else {
-            switchPlatformLiveSite(site)
-        }
-    }
-
-    fun returnToPlatformLiveBrowse() {
-        val current = _state.value
-        val previousSite = current.platformLiveSites.firstOrNull { it.id == current.platformLiveSelectedSite?.id }
-        val previousCategory = current.platformLiveSelectedCategory?.takeIf {
-            previousSite != null && it in current.platformLiveCategories
-        }
-        val site = previousSite ?: current.platformLiveSites.firstOrNull()
-        when {
-            previousCategory != null -> selectPlatformLiveCategory(previousCategory)
-            site != null -> switchPlatformLiveSite(site)
-            else -> openPlatformLive()
-        }
-    }
-
-    fun openPlatformLiveFavorites() {
-        platformLiveJob?.cancel()
-        _state.update {
-            it.copy(
-                screen = TvScreen.PlatformLive,
-                platformLiveDestination = PlatformLiveDestination.Favorites,
-                platformLiveRooms = it.platformLiveFavorites,
-                platformLiveRoomQuery = "",
-                platformLiveRoomIndex = 0,
-                platformLiveLoading = false,
-                platformLiveLoadingMore = false,
-                platformLiveError = null,
-                platformLiveStream = null,
-            )
-        }
-    }
-
-    fun togglePlatformLiveFavorite(room: PlatformLiveRoom) {
-        viewModelScope.launch {
-            platformLiveFavoritesMutex.withLock {
-                runCatching { platformLiveFavoritesRepository.toggleFavorite(room) }
-                    .onSuccess { favorites ->
-                        _state.update { current ->
-                            if (current.platformLiveDestination == PlatformLiveDestination.Favorites) {
-                                current.copy(
-                                    platformLiveFavorites = favorites,
-                                    platformLiveRooms = favorites,
-                                    platformLiveRoomIndex = current.platformLiveRoomIndex.coerceAtMost(favorites.lastIndex.coerceAtLeast(0)),
-                                    platformLiveFavoriteError = null,
-                                )
-                            } else {
-                                current.copy(platformLiveFavorites = favorites, platformLiveFavoriteError = null)
-                            }
-                        }
-                    }
-                    .onFailure { error ->
-                        if (error is CancellationException) throw error
-                        _state.update { it.copy(platformLiveFavoriteError = error.userMessage()) }
-                    }
-            }
-        }
-    }
-
-    fun selectPlatformLiveParentCategory(parentCategory: PlatformLiveParentCategory) {
-        val current = _state.value
-        if (current.platformLiveSelectedParentCategory?.id == parentCategory.id &&
-            current.platformLiveDestination == PlatformLiveDestination.Rooms) return
-        val firstCategory = current.platformLiveCategories.firstOrNull { it.parentId == parentCategory.id }
-        platformLiveJob?.cancel()
-        _state.update {
-            it.copy(
-                screen = TvScreen.PlatformLive,
-                platformLiveDestination = PlatformLiveDestination.Categories,
-                platformLiveSelectedParentCategory = parentCategory,
-                platformLiveSelectedCategory = null,
-                platformLiveRooms = emptyList(),
-                platformLiveRoomIndex = 0,
-                platformLiveRoomQuery = "",
-                platformLiveLoading = false,
-                platformLiveLoadingMore = false,
-                platformLiveLoadMoreFailed = false,
-                platformLiveError = if (firstCategory == null) "这个大分类暂时没有可用的二级分类" else null,
-                platformLiveStream = null,
-            )
-        }
-        firstCategory?.let(::selectPlatformLiveCategory)
-    }
-
-    fun selectPlatformLiveCategory(category: PlatformLiveCategory) {
-        _state.update {
-            it.copy(
-                screen = TvScreen.PlatformLive,
-                platformLiveDestination = PlatformLiveDestination.Rooms,
-                platformLiveSelectedCategory = category,
-                platformLiveRooms = emptyList(),
-                platformLiveRoomQuery = "",
-                platformLiveRoomIndex = 0,
-                platformLiveRoomPage = 1,
-                platformLiveRoomPageCount = 1,
-                platformLiveLoading = platformLiveServiceUrl.isNotBlank(),
-                platformLiveLoadingMore = false,
-                platformLiveError = null,
-                platformLiveLoadMoreFailed = false,
-                platformLiveStream = null,
-            )
-        }
-        loadPlatformLiveRooms(category, reset = true)
-    }
-
-    fun loadMorePlatformLiveRooms() {
-        val state = _state.value
-        val category = state.platformLiveSelectedCategory ?: return
-        if (state.screen != TvScreen.PlatformLive || state.platformLiveDestination != PlatformLiveDestination.Rooms ||
-            state.platformLiveLoading || state.platformLiveLoadingMore ||
-            state.platformLiveRoomPage >= state.platformLiveRoomPageCount
-        ) {
-            return
-        }
-        val pages = if (state.platformLiveRoomQuery.isBlank()) 1 else PLATFORM_LIVE_SEARCH_PAGES_PER_BATCH
-        loadPlatformLiveRooms(category, reset = false, maxPages = pages)
-    }
-
-    fun searchPlatformLiveRooms(query: String) {
-        val state = _state.value
-        if (state.screen != TvScreen.PlatformLive || state.platformLiveDestination != PlatformLiveDestination.Rooms ||
-            state.platformLiveLoading
-        ) return
-        val normalized = query.trim()
-        if (normalized != state.platformLiveRoomQuery) {
-            if (state.platformLiveLoadingMore) platformLiveJob?.cancel()
-            _state.update {
-                it.copy(
-                    platformLiveRoomQuery = normalized,
-                    platformLiveLoadingMore = false,
-                    platformLiveLoadMoreFailed = false,
-                )
-            }
-        }
-        if (normalized.isNotBlank()) loadMorePlatformLiveRooms()
-    }
-
-    fun openPlatformLiveRoom(room: PlatformLiveRoom) {
-        val current = _state.value
-        val index = current.platformLiveRooms.indexOfFirst { it.id == room.id }
-        if (index < 0) return
-        val stopSearch = current.platformLiveRoomQuery.isNotBlank() && current.platformLiveLoadingMore
-        if (stopSearch) platformLiveJob?.cancel()
-        _state.update {
-            it.copy(
-                screen = TvScreen.PlatformLive,
-                platformLiveDestination = PlatformLiveDestination.Player,
-                platformLivePlayerReturnDestination = it.platformLiveDestination,
-                platformLiveRoomIndex = index,
-                platformLiveLoadingMore = !stopSearch && it.platformLiveLoadingMore,
-                platformLiveError = null,
-                platformLiveStream = null,
-            )
-        }
-        resolvePlatformLiveRoom()
-    }
-
-    fun playNextPlatformLiveRoom() {
-        movePlatformLiveRoom(1)
-    }
-
-    fun playPreviousPlatformLiveRoom() {
-        movePlatformLiveRoom(-1)
-    }
-
-    private fun movePlatformLiveRoom(offset: Int) {
-        val state = _state.value
-        val rooms = state.visiblePlatformLiveRooms
-        if (rooms.isEmpty()) return
-        val currentRoomId = state.platformLiveRooms.getOrNull(state.platformLiveRoomIndex)?.id
-        val index = rooms.indexOfFirst { it.id == currentRoomId }.coerceAtLeast(0)
-        val nextRoom = rooms[(index + offset + rooms.size) % rooms.size]
-        if (nextRoom.id == currentRoomId && state.platformLiveRoomQuery.isNotBlank()) return
-        _state.update {
-            it.copy(
-                platformLiveRoomIndex = state.platformLiveRooms.indexOfFirst { room -> room.id == nextRoom.id },
-                platformLiveError = null,
-                platformLiveStream = null,
-            )
-        }
-        resolvePlatformLiveRoom()
-    }
-
     fun selectLiveChannel(index: Int) {
         _state.update { state ->
             val channels = state.liveChannels
@@ -2230,54 +1235,6 @@ class TvBoxViewModel(
         if (index !in channels.indices) return false
         selectLiveChannel(index)
         return true
-    }
-
-    fun retryPlatformLiveChannel() {
-        refreshPlatformLive()
-    }
-
-    fun reconnectPlatformLiveChannel() {
-        resolvePlatformLiveRoom(forceRefresh = true)
-    }
-
-    fun recoverPlatformLiveChannel() {
-        val state = _state.value
-        val stream = state.platformLiveStream ?: run {
-            reconnectPlatformLiveChannel()
-            return
-        }
-        if (platformLiveRecoveryInProgress || state.platformLiveResolving) return
-
-        if (platformLiveRecoveryCount < PLATFORM_LIVE_RETRY_PER_LINE) {
-            val retryCount = platformLiveRecoveryCount
-            platformLiveRecoveryCount++
-            platformLiveRecoveryInProgress = true
-            viewModelScope.launch {
-                if (retryCount == PLATFORM_LIVE_RETRY_PER_LINE - 1) {
-                    delay(PLATFORM_LIVE_SECOND_RETRY_DELAY_MS)
-                }
-                resolvePlatformLiveRoom(
-                    forceRefresh = true,
-                    candidateIndex = stream.activeCandidateIndex,
-                    isRecovery = true,
-                )
-            }
-            return
-        }
-
-        platformLiveRecoveryCount = 0
-        if (stream.activeCandidateIndex < stream.candidates.lastIndex) {
-            _state.update {
-                it.copy(
-                    platformLiveError = null,
-                    platformLiveStream = stream.withActiveCandidate(stream.activeCandidateIndex + 1),
-                )
-            }
-        } else {
-            _state.update {
-                it.copy(platformLiveError = "全部 CDN 线路均播放失败，请稍后重试")
-            }
-        }
     }
 
     fun switchPlayerSource(index: Int, positionMs: Long, playWhenReady: Boolean): Boolean {
@@ -2356,9 +1313,7 @@ class TvBoxViewModel(
             TvScreen.Detail -> if (_state.value.detailError != null) retryDetailRequest?.invoke()
             TvScreen.Player -> Unit
             TvScreen.Live -> refreshLive()
-            TvScreen.PlatformLive -> retryPlatformLiveChannel()
-            TvScreen.Settings -> checkForAppUpdate(showError = true)
-            TvScreen.AiRecommend -> submitAiRecommendation()
+            TvScreen.Settings -> Unit
         }
     }
 
@@ -2388,34 +1343,13 @@ class TvBoxViewModel(
                 else _state.update { it.copy(screen = current.settingsReturnScreen, settingsReturnScreen = TvScreen.Home) }
                 true
             }
-            TvScreen.Search, TvScreen.History, TvScreen.AiRecommend -> {
+            TvScreen.Search, TvScreen.History -> {
                 _state.update { it.copy(screen = TvScreen.Home) }
                 true
             }
             TvScreen.Live -> {
                 liveJob?.cancel()
                 _state.update { it.copy(screen = TvScreen.Home, liveLoading = false) }
-                true
-            }
-            TvScreen.PlatformLive -> {
-                when (current.platformLiveDestination) {
-                    PlatformLiveDestination.Player -> {
-                        platformLiveResolveJob?.cancel()
-                        _state.update {
-                            it.copy(
-                                platformLiveDestination = it.platformLivePlayerReturnDestination,
-                                platformLiveResolving = false,
-                                platformLiveError = null,
-                                platformLiveStream = null,
-                            )
-                        }
-                    }
-                    PlatformLiveDestination.Favorites -> returnToPlatformLiveBrowse()
-                    else -> {
-                        platformLiveJob?.cancel()
-                        openHome()
-                    }
-                }
                 true
             }
             TvScreen.Home -> false
@@ -2623,28 +1557,6 @@ class TvBoxViewModel(
         }
     }
 
-    private suspend fun findPlayableMovie(item: AiRecommendationItem): Movie? {
-        val keyword = item.searchKeyword.ifBlank { item.name }.trim()
-        if (keyword.isBlank()) return null
-        val movies = repository.getMovies(
-            apiLineId = _state.value.let { it.preferredHomeApiLine?.id ?: it.selectedApiLineId },
-            page = 1,
-            keyword = keyword,
-        ).movies
-        if (movies.isEmpty()) return null
-
-        val normalizedKeyword = keyword.normalizeAiMatchText()
-        val normalizedName = item.name.normalizeAiMatchText()
-        return movies.firstOrNull { movie ->
-            val candidate = movie.name.normalizeAiMatchText()
-            candidate == normalizedKeyword || candidate == normalizedName
-        } ?: movies.firstOrNull { movie ->
-            val candidate = movie.name.normalizeAiMatchText()
-            candidate.isNotBlank() &&
-                (candidate.contains(normalizedKeyword) || normalizedKeyword.contains(candidate))
-        } ?: movies.first()
-    }
-
     private suspend fun findPlayableDoubanMovie(title: String, apiLineId: String): Movie? {
         val keyword = title.trim()
         if (keyword.isBlank()) return null
@@ -2655,21 +1567,6 @@ class TvBoxViewModel(
         ).movies
         val matchedIndex = findBestTitleMatchIndex(keyword, movies.map { it.name }) ?: return null
         return movies.getOrNull(matchedIndex)
-    }
-
-    private fun buildAiRecommendationRequest(query: String, excludedNames: List<String>): String {
-        val distinctNames = excludedNames
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .take(12)
-        if (distinctNames.isEmpty()) return query
-        return buildString {
-            append(query)
-            append("\n请换一批推荐，不要重复这些作品：")
-            append(distinctNames.joinToString("、"))
-            append("。")
-        }
     }
 
     private fun loadHistory() {
@@ -2744,253 +1641,6 @@ class TvBoxViewModel(
                     )
                 }
             }
-        }
-    }
-
-    private fun loadPlatformLiveSites() {
-        val serviceUrl = platformLiveServiceUrl
-        if (serviceUrl.isBlank()) {
-            _state.update {
-                it.copy(
-                    screen = TvScreen.PlatformLive,
-                    platformLiveLoading = false,
-                    platformLiveError = "测试服务未配置，请使用 TVBOX_PLATFORM_LIVE_SERVICE_URL 构建 APK",
-                )
-            }
-            return
-        }
-        platformLiveJob?.cancel()
-        platformLiveResolveJob?.cancel()
-        platformLiveJob = viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    screen = TvScreen.PlatformLive,
-                    platformLiveDestination = PlatformLiveDestination.Sites,
-                    platformLiveLoading = true,
-                    platformLiveLoadingMore = false,
-                    platformLiveResolving = false,
-                    platformLiveError = null,
-                    platformLiveStream = null,
-                )
-            }
-            runCatching { platformLiveRepository.getSites(serviceUrl) }
-                .onSuccess { sites ->
-                    currentCoroutineContext().ensureActive()
-                    if (_state.value.screen != TvScreen.PlatformLive ||
-                        _state.value.platformLiveDestination != PlatformLiveDestination.Sites) return@onSuccess
-                    _state.update {
-                        if (it.platformLiveDestination != PlatformLiveDestination.Sites) it else it.copy(
-                            platformLiveSites = sites,
-                            platformLiveLoading = false,
-                            platformLiveError = if (sites.isEmpty()) "没有可用平台直播服务" else null,
-                        )
-                    }
-                    if (sites.isNotEmpty()) returnToPlatformLiveBrowse()
-                }
-                .onFailure { error ->
-                    if (error is CancellationException) return@onFailure
-                    _state.update {
-                        if (it.platformLiveDestination != PlatformLiveDestination.Sites) it else it.copy(
-                            platformLiveLoading = false,
-                            platformLiveError = error.userMessage(),
-                        )
-                    }
-                }
-        }
-    }
-
-    private fun loadPlatformLiveFavorites() {
-        viewModelScope.launch {
-            platformLiveFavoritesMutex.withLock {
-                runCatching { platformLiveFavoritesRepository.getFavorites() }
-                    .onSuccess { favorites ->
-                        _state.update { current ->
-                            if (current.platformLiveDestination == PlatformLiveDestination.Favorites) {
-                                current.copy(platformLiveFavorites = favorites, platformLiveRooms = favorites, platformLiveFavoriteError = null)
-                            } else {
-                                current.copy(platformLiveFavorites = favorites, platformLiveFavoriteError = null)
-                            }
-                        }
-                    }
-                    .onFailure { error ->
-                        if (error is CancellationException) throw error
-                        _state.update { it.copy(platformLiveFavoriteError = error.userMessage()) }
-                    }
-            }
-        }
-    }
-
-    private fun loadPlatformLiveCategories(site: PlatformLiveSite) {
-        val serviceUrl = platformLiveServiceUrl
-        if (serviceUrl.isBlank()) return
-        platformLiveJob?.cancel()
-        platformLiveJob = viewModelScope.launch {
-            _state.update {
-                if (it.platformLiveSelectedSite?.id != site.id) it else {
-                    it.copy(platformLiveLoading = true, platformLiveError = null)
-                }
-            }
-            runCatching { platformLiveRepository.getCategoryTree(serviceUrl, site.id) }
-                .onSuccess { tree ->
-                    currentCoroutineContext().ensureActive()
-                    val current = _state.value
-                    if (current.screen != TvScreen.PlatformLive || current.platformLiveSelectedSite?.id != site.id ||
-                        current.platformLiveDestination == PlatformLiveDestination.Favorites) return@onSuccess
-                    _state.update {
-                        if (it.platformLiveSelectedSite?.id != site.id) it else {
-                            it.copy(
-                                platformLiveDestination = PlatformLiveDestination.ParentCategories,
-                                platformLiveParentCategories = tree.parentCategories,
-                                platformLiveSelectedParentCategory = null,
-                                platformLiveCategories = tree.categories,
-                                platformLiveLoading = false,
-                                platformLiveError = if (tree.parentCategories.isEmpty()) "没有可用直播大分类" else null,
-                            )
-                        }
-                    }
-                    val group = tree.parentCategories.firstOrNull { parent ->
-                        tree.categories.any { it.parentId == parent.id }
-                    }
-                    group?.let(::selectPlatformLiveParentCategory)
-                }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    currentCoroutineContext().ensureActive()
-                    _state.update {
-                        if (it.platformLiveSelectedSite?.id != site.id) it else {
-                            it.copy(platformLiveLoading = false, platformLiveError = error.userMessage())
-                        }
-                    }
-                }
-        }
-    }
-
-    private fun loadPlatformLiveRooms(category: PlatformLiveCategory, reset: Boolean, maxPages: Int = 1) {
-        val state = _state.value
-        val serviceUrl = platformLiveServiceUrl
-        val site = state.platformLiveSelectedSite ?: return
-        if (serviceUrl.isBlank()) return
-        val startPage = if (reset) 1 else state.platformLiveRoomPage + 1
-        fun TvBoxUiState.isCurrentCategory() = screen == TvScreen.PlatformLive &&
-            (platformLiveDestination == PlatformLiveDestination.Rooms ||
-                platformLiveDestination == PlatformLiveDestination.Player) &&
-            platformLiveSelectedSite?.id == site.id && platformLiveSelectedCategory?.id == category.id
-
-        platformLiveJob?.cancel()
-        platformLiveJob = viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    platformLiveLoading = reset,
-                    platformLiveLoadingMore = !reset,
-                    platformLiveError = if (reset) null else it.platformLiveError,
-                    platformLiveLoadMoreFailed = false,
-                )
-            }
-            for (page in startPage until (startPage + maxPages)) {
-                val result = try {
-                    platformLiveRepository.getRooms(serviceUrl, site.id, category.id, page)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    currentCoroutineContext().ensureActive()
-                    _state.update {
-                        when {
-                            !it.isCurrentCategory() -> it
-                            reset -> it.copy(
-                                platformLiveLoading = false,
-                                platformLiveError = error.userMessage(),
-                            )
-                            else -> it.copy(platformLiveLoadingMore = false, platformLiveLoadMoreFailed = true)
-                        }
-                    }
-                    return@launch
-                }
-                currentCoroutineContext().ensureActive()
-                if (!_state.value.isCurrentCategory()) return@launch
-                val hasNextPage = result.page == page && page < result.pageCount
-                val continueBatch = hasNextPage && page + 1 < startPage + maxPages &&
-                    _state.value.platformLiveDestination == PlatformLiveDestination.Rooms
-                _state.update {
-                    val rooms = if (reset) result.rooms else
-                        (it.platformLiveRooms + result.rooms).distinctBy(PlatformLiveRoom::id)
-                    it.copy(
-                        platformLiveRooms = rooms,
-                        platformLiveRoomPage = maxOf(page, result.page),
-                        platformLiveRoomPageCount = result.pageCount,
-                        platformLiveLoading = false,
-                        platformLiveLoadingMore = continueBatch,
-                        platformLiveError = if (reset && rooms.isEmpty() && !hasNextPage) {
-                            "这个分类暂时没有正在直播的房间"
-                        } else {
-                            it.platformLiveError
-                        },
-                    )
-                }
-                if (!continueBatch) break
-            }
-        }
-    }
-
-    private fun resolvePlatformLiveRoom(
-        forceRefresh: Boolean = false,
-        candidateIndex: Int = 0,
-        isRecovery: Boolean = false,
-    ) {
-        val serviceUrl = platformLiveServiceUrl
-        val state = _state.value
-        val room = state.platformLiveRooms.getOrNull(state.platformLiveRoomIndex) ?: return
-        if (serviceUrl.isBlank()) return
-        if (!isRecovery) {
-            platformLiveRecoveryCount = 0
-            platformLiveRecoveryInProgress = false
-        }
-        platformLiveResolveJob?.cancel()
-        platformLiveResolveJob = viewModelScope.launch {
-            _state.update {
-                if (it.platformLiveDestination != PlatformLiveDestination.Player ||
-                    it.platformLiveRooms.getOrNull(it.platformLiveRoomIndex)?.id != room.id
-                ) {
-                    it
-                } else {
-                    it.copy(platformLiveResolving = true, platformLiveError = null, platformLiveStream = null)
-                }
-            }
-            runCatching { platformLiveRepository.resolve(serviceUrl, room, forceRefresh) }
-                .onSuccess { stream ->
-                    currentCoroutineContext().ensureActive()
-                    _state.update {
-                        if (it.platformLiveDestination != PlatformLiveDestination.Player ||
-                            it.platformLiveRooms.getOrNull(it.platformLiveRoomIndex)?.id != room.id
-                        ) {
-                            it
-                        } else {
-                            it.copy(
-                                platformLiveResolving = false,
-                                platformLiveError = null,
-                                platformLiveStream = stream.withActiveCandidate(candidateIndex),
-                            )
-                        }
-                    }
-                    platformLiveRecoveryInProgress = false
-                }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    currentCoroutineContext().ensureActive()
-                    _state.update {
-                        if (it.platformLiveDestination != PlatformLiveDestination.Player ||
-                            it.platformLiveRooms.getOrNull(it.platformLiveRoomIndex)?.id != room.id
-                        ) {
-                            it
-                        } else {
-                            it.copy(
-                                platformLiveResolving = false,
-                                platformLiveStream = null,
-                                platformLiveError = error.userMessage(),
-                            )
-                        }
-                    }
-                    platformLiveRecoveryInProgress = false
-                }
         }
     }
 
@@ -3117,20 +1767,6 @@ private fun normalizeMacCmsApiUrl(rawUrl: String): String? {
     return "$withoutQuery/"
 }
 
-private fun customVideoApiLineId(baseUrl: String): String {
-    return "custom_" + Integer.toUnsignedString(baseUrl.lowercase().hashCode(), 36)
-}
-
-private const val PLATFORM_LIVE_SEARCH_PAGES_PER_BATCH = 5
-private const val PLATFORM_LIVE_RETRY_PER_LINE = 2
-private const val PLATFORM_LIVE_SECOND_RETRY_DELAY_MS = 1_000L
-
-private class DefaultAppUpdateRepositoryPlaceholder : AppUpdateRepository {
-    override suspend fun checkForUpdate(currentVersionCode: Long): AppUpdate? = null
-    override suspend fun downloadUpdate(update: AppUpdate, onProgress: (Int) -> Unit): java.io.File {
-        error("AppUpdateRepository is not configured")
-    }
-}
 
 private class DefaultAppSettingsRepositoryPlaceholder : AppSettingsRepository {
     override suspend fun getSettings(): AppSettings = AppSettings()

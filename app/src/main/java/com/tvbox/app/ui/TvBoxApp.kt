@@ -78,8 +78,6 @@ import androidx.compose.ui.unit.Dp
 import com.tvbox.app.domain.Category
 import com.tvbox.app.domain.AiProviders
 import com.tvbox.app.domain.TvTheme
-import com.tvbox.app.ui.components.AppHeader
-import com.tvbox.app.ui.components.AppNavigationRail
 import com.tvbox.app.ui.components.CategoryPill
 import com.tvbox.app.ui.components.DoubanHotPosterCard
 import com.tvbox.app.ui.components.ErrorState
@@ -99,11 +97,6 @@ import com.google.zxing.qrcode.QRCodeWriter
 fun TvBoxApp(
     state: TvBoxUiState,
     actions: TvBoxViewModel,
-    onStartAiVoiceInput: () -> Unit = {},
-    onStartUpdateDownload: () -> Unit = actions::startUpdateDownload,
-    onInstallUpdate: (String) -> Unit = {},
-    onOpenUpdateSettings: () -> Unit = {},
-    onSaveUpdateApk: (String) -> Unit = {},
 ) {
     val screenStateHolder = rememberSaveableStateHolder()
     Box(modifier = Modifier.fillMaxSize()) {
@@ -111,7 +104,6 @@ fun TvBoxApp(
             holder = screenStateHolder,
             state = state,
             actions = actions,
-            onStartAiVoiceInput = onStartAiVoiceInput,
         )
         val picker = state.homeSourcePicker
         if (picker != null) {
@@ -128,70 +120,10 @@ fun TvBoxApp(
 }
 
 @Composable
-private fun UpdateDownloadCard(
-    state: TvBoxUiState,
-    onRetry: () -> Unit,
-    onInstall: (String) -> Unit,
-    onOpenSettings: () -> Unit,
-    onSaveApk: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val update = state.availableUpdate ?: return
-    if (state.updateDialogVisible || (!state.updateDownloading && state.updateDownloadedApkPath == null && state.updateError == null)) return
-    Surface(
-        modifier = modifier.width(240.dp), shape = RoundedCornerShape(14.dp),
-        color = Color(0xEE151C19), contentColor = Color.White,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), shadowElevation = 6.dp,
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("更新 ${update.versionName}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                if (state.updateDownloading) Text(state.updateDownloadProgress?.let { "$it%" } ?: "下载中",
-                    style = MaterialTheme.typography.labelMedium, color = Color(0xFF7AE2BA))
-            }
-            if (state.updateDownloading) {
-                val progress = state.updateDownloadProgress
-                if (progress == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                else LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF7AE2BA), trackColor = Color.White.copy(alpha = 0.15f))
-                Text("可继续使用，完成后打开安装界面", style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.65f))
-            } else if (state.updateDownloadedApkPath != null) {
-                Text(if (state.updateAwaitingInstallPermission) "下载完成，等待安装授权" else "下载完成",
-                    style = MaterialTheme.typography.bodySmall)
-                state.updateError?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
-                }
-                state.updateExportMessage?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
-                }
-                TextButton(onClick = { onInstall(state.updateDownloadedApkPath) }, enabled = !state.updateExporting) {
-                    Text(when {
-                        state.updateAwaitingInstallPermission -> "授权并安装"
-                        state.updateError != null -> "重试安装"
-                        else -> "安装更新"
-                    }, color = Color.White)
-                }
-                TextButton(onClick = { onSaveApk(state.updateDownloadedApkPath) }, enabled = !state.updateExporting) {
-                    Text(if (state.updateExporting) "正在保存…" else "保存安装包", color = Color.White)
-                }
-                if (state.updateAwaitingInstallPermission) {
-                    TextButton(onClick = onOpenSettings) { Text("系统设置", color = Color.White) }
-                }
-            } else {
-                Text(state.updateError.orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                TextButton(onClick = onRetry) { Text("重新下载", color = Color.White) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun TvBoxScreen(
     holder: SaveableStateHolder,
     state: TvBoxUiState,
     actions: TvBoxViewModel,
-    onStartAiVoiceInput: () -> Unit,
 ) {
     holder.SaveableStateProvider(state.screen.name) {
     when (state.screen) {
@@ -201,112 +133,9 @@ private fun TvBoxScreen(
         TvScreen.Detail -> DetailScreen(state = state, actions = actions)
         TvScreen.Player -> PlayerScreen(state = state, actions = actions)
         TvScreen.Live -> LiveScreen(state = state, actions = actions)
-        TvScreen.PlatformLive -> PlatformLiveScreen(state = state, actions = actions)
         TvScreen.Settings -> SettingsScreen(state = state, actions = actions)
-        TvScreen.AiRecommend -> AiRecommendScreen(
-            state = state,
-            actions = actions,
-            onStartVoiceInput = onStartAiVoiceInput,
-        )
     }
 }
-}
-
-@Composable
-private fun AppUpdateDialog(
-    state: TvBoxUiState,
-    actions: TvBoxViewModel,
-    onStartUpdateDownload: () -> Unit,
-    onInstallUpdate: (String) -> Unit,
-    onSaveUpdateApk: (String) -> Unit,
-) {
-    val update = state.availableUpdate ?: return
-    if (!state.updateDialogVisible) return
-    val downloadedApkPath = state.updateDownloadedApkPath
-    AlertDialog(
-        onDismissRequest = actions::dismissUpdateDialog,
-        title = {
-            Text("发现新版本 ${update.versionName}")
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "当前版本可更新到 ${update.versionName}，请选择是否现在更新。",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (update.changelog.isNotEmpty()) {
-                    Text(
-                        text = update.changelog.joinToString(separator = "\n") { "- $it" },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                if (state.updateDownloading) {
-                    val progress = state.updateDownloadProgress
-                    if (progress == null) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    } else {
-                        LinearProgressIndicator(
-                            progress = { progress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text("下载进度 $progress%")
-                    }
-                }
-                if (downloadedApkPath != null) {
-                    Text(
-                        text = "安装包已下载完成，可直接安装或保存后手动安装。",
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    TextButton(onClick = { onSaveUpdateApk(downloadedApkPath) }, enabled = !state.updateExporting) {
-                        Text(if (state.updateExporting) "正在保存…" else "保存安装包")
-                    }
-                    state.updateExportMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                }
-                if (state.updateError != null) {
-                    Text(
-                        text = state.updateError,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !state.updateDownloading && !state.updateExporting,
-                onClick = {
-                    if (downloadedApkPath != null) {
-                        onInstallUpdate(downloadedApkPath)
-                    } else {
-                        onStartUpdateDownload()
-                    }
-                },
-            ) {
-                Text(
-                    when {
-                        state.updateDownloading -> "下载中"
-                        downloadedApkPath != null && state.updateAwaitingInstallPermission -> "授权并安装"
-                        downloadedApkPath != null && state.updateError != null -> "重试安装"
-                        downloadedApkPath != null -> "安装更新"
-                        state.updateError != null -> "重新下载"
-                        else -> "立即更新"
-                    },
-                )
-            }
-        },
-        dismissButton = if (!update.force) {
-            {
-                TextButton(
-                    enabled = !state.updateDownloading,
-                    onClick = actions::dismissUpdateDialog,
-                ) {
-                    Text("稍后再说")
-                }
-            }
-        } else {
-            null
-        },
-    )
 }
 
 @Composable
@@ -327,7 +156,6 @@ private fun HomeScreen(
 @Composable
 private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWidth: Dp) {
     val apiLineName = state.selectedApiLine?.name ?: "资源"
-    val cinemaTheme = false
     val homeSubtitle = when {
         state.isShowingDoubanHot -> "豆瓣热播 / 共 ${state.total} 部"
         state.doubanHotFallbackActive -> "$apiLineName 最近更新 / 共 ${state.total} 部"
@@ -335,7 +163,6 @@ private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWid
     }
     val allCategoryFocusRequester = remember { FocusRequester() }
     val navigationFocusRequester = remember { FocusRequester() }
-    val aiFindFocusRequester = remember { FocusRequester() }
     val navigationScope = rememberCoroutineScope()
     var forceNavigationVisible by remember { mutableStateOf(false) }
     var movingToNavigation by remember { mutableStateOf(false) }
@@ -348,8 +175,7 @@ private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWid
     val showHomeTopContent = forceNavigationVisible || homeTopContentVisible || state.homeLoading || state.homeError != null
     LaunchedEffect(Unit) {
         if (homeFocus.lastKey == null) {
-            if (cinemaTheme) runCatching { aiFindFocusRequester.requestFocus() }
-            else runCatching { allCategoryFocusRequester.requestFocus() }
+            runCatching { allCategoryFocusRequester.requestFocus() }
         }
     }
     Column(
@@ -393,36 +219,12 @@ private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWid
         AnimatedVisibility(visible = showHomeTopContent) {
             Column {
                 val firstActionModifier = Modifier.focusRequester(navigationFocusRequester)
-                if (cinemaTheme) {
-                    AppHeader(
-                        title = "首页",
-                        subtitle = homeSubtitle,
-                        onHistory = actions::openHistory,
-                        onSearch = actions::openSearch,
-                        firstActionModifier = firstActionModifier,
-                    )
-                    AiFindHero(
-                        onOpen = actions::openAiRecommend,
-                        modifier = Modifier.focusRequester(aiFindFocusRequester),
-                    )
-                    Spacer(modifier = Modifier.height(TvDimens.SectionGap))
-                } else {
-                    DefaultHomeHeader(
-                        sourceName = state.selectedApiLine?.name,
-                        fontScale = state.appSettings.fontScale.typographyScale,
-                        actions = actions,
-                        firstActionModifier = firstActionModifier,
-                    )
-                }
-                if (cinemaTheme && !state.isShowingDoubanHot) {
-                    state.movies.firstOrNull()?.let { featuredMovie ->
-                        FeaturedMovieHero(
-                            movie = featuredMovie,
-                            onOpen = { actions.openDetail(featuredMovie.id) },
-                        )
-                        Spacer(modifier = Modifier.height(TvDimens.SectionGap))
-                    }
-                }
+                DefaultHomeHeader(
+                    sourceName = state.selectedApiLine?.name,
+                    fontScale = state.appSettings.fontScale.typographyScale,
+                    actions = actions,
+                    firstActionModifier = firstActionModifier,
+                )
                 HomeCategoryRows(
                     state = state,
                     contentWidth = contentWidth,
@@ -431,7 +233,7 @@ private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWid
                     onChild = actions::selectChildCategory,
                     hotCategoryModifier = Modifier.focusRequester(allCategoryFocusRequester),
                 )
-                Spacer(modifier = Modifier.height(if (cinemaTheme) 20.dp else 14.dp))
+                Spacer(modifier = Modifier.height(14.dp))
             }
         }
         MovieGrid(
@@ -466,170 +268,6 @@ private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWid
             contentWidth = contentWidth,
             modifier = Modifier.weight(1f),
         )
-    }
-}
-
-@Composable
-private fun AiFindHero(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 128.dp, max = 150.dp)
-            .tvFocusScale(shape = shape, focusedBorder = TvColors.FocusRing, idleBorder = TvColors.Border)
-            .clip(shape)
-            .clickable(onClick = onOpen)
-            .focusable()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF3A2810),
-                        Color(0xFF17110A),
-                        Color(0xFF101017),
-                    ),
-                ),
-            ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 22.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .background(
-                        Brush.linearGradient(listOf(TvColors.AccentStrong, TvColors.Accent)),
-                        RoundedCornerShape(18.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "AI",
-                    color = Color(0xFF241400),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "AI 智能找片",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "✦",
-                        color = TvColors.AccentStrong,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                Text(
-                    text = "一句话说出你想看的内容，AI 自动推荐并寻找可播放资源",
-                    color = TvColors.TextSecondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "按遥控器 3 号键立即进入",
-                    color = TvColors.AccentStrong,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FeaturedMovieHero(
-    movie: com.tvbox.app.domain.Movie,
-    onOpen: () -> Unit,
-) {
-    val heroShape = RoundedCornerShape(18.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 165.dp, max = 190.dp)
-            .clip(heroShape)
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(TvColors.Surface, TvColors.SurfaceOverlay, Color.Transparent),
-                ),
-            ),
-    ) {
-        PosterImage(
-            movie = movie,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.38f),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            TvColors.Surface,
-                            TvColors.SurfaceOverlay.copy(alpha = 0.82f),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.68f)
-                .padding(horizontal = 24.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = "今日热播",
-                color = TvColors.AccentStrong,
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Text(
-                text = movie.name,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = listOf(movie.year, movie.typeName, movie.remarks)
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                    .joinToString("  ·  "),
-                color = TvColors.TextSecondary,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (movie.description.isNotBlank()) {
-                Text(
-                    text = movie.description,
-                    color = TvColors.TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onOpen) {
-                    Text("播放")
-                }
-                TextButton(onClick = onOpen) {
-                    Text("详情")
-                }
-            }
-        }
     }
 }
 
@@ -730,84 +368,6 @@ private fun HistoryScreen(
             }
         }
     }
-}
-
-@Composable
-internal fun AiConfigDialog(state: TvBoxUiState, actions: TvBoxViewModel) {
-    val isCustom = state.appSettings.aiProviderId == AiProviders.custom.id
-    PhoneConfigDialog(
-        title = if (isCustom) "手机扫码配置大模型" else "手机扫码配置 AI",
-        instructions = if (isCustom) "在手机上填写 API 地址和 Key，然后获取或手动填写模型。"
-            else "在手机上填写模型名称和 API Key，提交后同步到电视。",
-        url = state.aiConfigServerUrl,
-        savedMessage = state.aiConfigSavedMessage,
-        error = state.aiConfigServerError,
-        onRegenerate = actions::openAiConfigDialog,
-        onClose = actions::closeAiConfigDialog,
-    )
-}
-
-@Composable
-internal fun VideoApiConfigDialog(state: TvBoxUiState, actions: TvBoxViewModel) {
-    PhoneConfigDialog(
-        title = "手机扫码添加视频接口",
-        instructions = "在手机上填写接口名称和 MacCms 地址，提交后添加到电视的视频接口列表。",
-        url = state.videoApiConfigServerUrl,
-        savedMessage = state.videoApiConfigSavedMessage,
-        error = state.videoApiConfigServerError,
-        onRegenerate = actions::openVideoApiConfigDialog,
-        onClose = actions::closeVideoApiConfigDialog,
-    )
-}
-
-@Composable
-internal fun PhoneConfigDialog(
-    title: String,
-    instructions: String,
-    url: String?,
-    savedMessage: String?,
-    error: String?,
-    onRegenerate: () -> Unit,
-    onClose: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(title) },
-        text = {
-            when {
-                savedMessage != null -> Text(savedMessage, color = MaterialTheme.colorScheme.primary)
-                error != null -> Text(error, color = MaterialTheme.colorScheme.error)
-                url == null -> Text("正在启动配置服务…")
-                else -> Row(
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val qrBitmap = remember(url) { createQrBitmap(url, 320) }
-                    Image(
-                        bitmap = qrBitmap.asImageBitmap(),
-                        contentDescription = title,
-                        modifier = Modifier.size(200.dp),
-                    )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(instructions, style = MaterialTheme.typography.bodyMedium)
-                        Text("请使用同一局域网内的手机，二维码 5 分钟有效。")
-                        Text(
-                            text = url,
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (error != null) SettingsActionButton(text = "重新生成", onClick = onRegenerate)
-            else SettingsActionButton(text = if (savedMessage == null) "关闭" else "完成", onClick = onClose)
-        },
-        dismissButton = {
-            if (error != null) TextButton(onClick = onClose) { Text("关闭") }
-        },
-    )
 }
 
 @Composable

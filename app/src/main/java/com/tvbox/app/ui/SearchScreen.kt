@@ -65,36 +65,6 @@ fun SearchScreen(
     val grid = rememberLazyGridState()
     val returnFocus = rememberReturnFocus()
     val searchButtonFocus = remember { FocusRequester() }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var handledPhoneNonce by rememberSaveable { mutableIntStateOf(0) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) actions.closePhoneSearchDialog()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); actions.closePhoneSearchDialog() }
-    }
-    if (state.phoneSearchDialogVisible) PhoneSearchDialog(state, actions)
-    LaunchedEffect(state.phoneSearchCompletedNonce, state.phoneSearchDialogVisible,
-        state.searchResults.isNotEmpty(), state.searchLoading) {
-        if (state.phoneSearchCompletedNonce == 0 || state.phoneSearchCompletedNonce == handledPhoneNonce ||
-            state.phoneSearchDialogVisible) return@LaunchedEffect
-        if (state.searchResults.isNotEmpty()) {
-            grid.scrollToItem(0)
-            val first = state.searchResults.first()
-            for (attempt in 0..12) {
-                withFrameNanos { }
-                if (returnFocus.request("${first.apiLineId}:${first.id}")) {
-                    handledPhoneNonce = state.phoneSearchCompletedNonce
-                    break
-                }
-            }
-        } else if (!state.searchLoading) {
-            withFrameNanos { }
-            searchButtonFocus.requestFocus()
-            handledPhoneNonce = state.phoneSearchCompletedNonce
-        }
-    }
     LaunchedEffect(state.searchResults) {
         if (state.searchResults.isNotEmpty()) {
             PinyinIndex.remember(state.searchResults.map { it.name })
