@@ -895,20 +895,6 @@ class TvBoxViewModel(
         }
     }
 
-    fun openHistory() {
-        loadHistory()
-        _state.update { it.copy(screen = TvScreen.History) }
-    }
-
-    fun clearHistory() {
-        viewModelScope.launch {
-            runCatching { historyRepository.clearHistory() }
-                .onSuccess { history ->
-                    _state.update { it.copy(historyItems = history) }
-                }
-        }
-    }
-
     fun updateStartupUpdateCheck(enabled: Boolean) {
         val settings = _state.value.appSettings.copy(checkUpdatesOnStartup = enabled)
         saveSettings(settings)
