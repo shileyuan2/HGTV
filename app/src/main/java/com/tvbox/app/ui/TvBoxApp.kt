@@ -107,39 +107,12 @@ fun TvBoxApp(
 ) {
     val screenStateHolder = rememberSaveableStateHolder()
     Box(modifier = Modifier.fillMaxSize()) {
-        if (state.showCinemaNavigation) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                AppNavigationRail(
-                    screen = state.screen,
-                    onHome = actions::openHome,
-                    onAiRecommend = actions::openAiRecommend,
-                    onLive = actions::openLive,
-                    onPlatformLive = actions::openPlatformLive,
-                    onSettings = actions::openSettings,
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(1.dp)
-                        .background(TvColors.TextTertiary.copy(alpha = 0.55f)),
-                )
-                Box(modifier = Modifier.weight(1f)) {
-                    TvBoxScreen(
-                        holder = screenStateHolder,
-                        state = state,
-                        actions = actions,
-                        onStartAiVoiceInput = onStartAiVoiceInput,
-                    )
-                }
-            }
-        } else {
-            TvBoxScreen(
-                holder = screenStateHolder,
-                state = state,
-                actions = actions,
-                onStartAiVoiceInput = onStartAiVoiceInput,
-            )
-        }
+        TvBoxScreen(
+            holder = screenStateHolder,
+            state = state,
+            actions = actions,
+            onStartAiVoiceInput = onStartAiVoiceInput,
+        )
         val picker = state.homeSourcePicker
         if (picker != null) {
             HomeSourcePicker(
@@ -150,24 +123,7 @@ fun TvBoxApp(
                 onSelect = actions::selectHomeSource,
                 onDismiss = actions::dismissHomeSourcePicker,
             )
-        } else {
-            AppUpdateDialog(
-                state = state,
-                actions = actions,
-                onStartUpdateDownload = onStartUpdateDownload,
-                onInstallUpdate = onInstallUpdate,
-                onSaveUpdateApk = onSaveUpdateApk,
-            )
         }
-        UpdateDownloadCard(
-            state = state,
-            onRetry = onStartUpdateDownload,
-            onInstall = onInstallUpdate,
-            onOpenSettings = onOpenUpdateSettings,
-            onSaveApk = onSaveUpdateApk,
-            modifier = Modifier.align(Alignment.TopEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
-        )
     }
 }
 
@@ -371,7 +327,7 @@ private fun HomeScreen(
 @Composable
 private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWidth: Dp) {
     val apiLineName = state.selectedApiLine?.name ?: "资源"
-    val cinemaTheme = state.appSettings.theme == TvTheme.Cinema
+    val cinemaTheme = false
     val homeSubtitle = when {
         state.isShowingDoubanHot -> "豆瓣热播 / 共 ${state.total} 部"
         state.doubanHotFallbackActive -> "$apiLineName 最近更新 / 共 ${state.total} 部"
@@ -418,22 +374,10 @@ private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWid
                         actions.openSearch()
                         true
                     }
-                    AndroidKeyEvent.KEYCODE_3,
-                    AndroidKeyEvent.KEYCODE_NUMPAD_3,
-                    -> {
-                        actions.openAiRecommend()
-                        true
-                    }
                     AndroidKeyEvent.KEYCODE_4,
                     AndroidKeyEvent.KEYCODE_NUMPAD_4,
                     -> {
                         actions.openLive()
-                        true
-                    }
-                    AndroidKeyEvent.KEYCODE_5,
-                    AndroidKeyEvent.KEYCODE_NUMPAD_5,
-                    -> {
-                        actions.openPlatformLive()
                         true
                     }
                     AndroidKeyEvent.KEYCODE_6,

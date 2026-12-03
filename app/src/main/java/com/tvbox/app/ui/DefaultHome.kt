@@ -124,10 +124,8 @@ private fun HomeShortcuts(actions: TvBoxViewModel, firstActionModifier: Modifier
     ) {
         HomeShortcut("历史", 1, HomeIcon.History, actions::openHistory, firstActionModifier)
         HomeShortcut("搜索", 2, HomeIcon.Search, actions::openSearch)
-        HomeShortcut("AI 推荐", 3, HomeIcon.Recommend, actions::openAiRecommend)
-        HomeShortcut("电视", 4, HomeIcon.Tv, actions::openLive)
-        HomeShortcut("直播", 5, HomeIcon.Live, actions::openPlatformLive)
-        HomeShortcut("设置", 6, HomeIcon.Settings, actions::openSettings)
+        HomeShortcut("电视", 3, HomeIcon.Tv, actions::openLive)
+        HomeShortcut("设置", 4, HomeIcon.Settings, actions::openSettings)
     }
 }
 
