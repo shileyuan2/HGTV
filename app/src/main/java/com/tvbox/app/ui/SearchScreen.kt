@@ -13,8 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -117,31 +115,6 @@ fun SearchScreen(
                     modifier = Modifier.focusRequester(searchButtonFocus),
                 )
                 SearchActionButton(text = "返回", onClick = actions::goBack)
-            }
-            val pinyinSuggestions = remember(fieldValue.text) {
-                if (PinyinIndex.shouldSuggest(fieldValue.text)) {
-                    PinyinIndex.suggest(fieldValue.text)
-                } else {
-                    emptyList()
-                }
-            }
-            if (pinyinSuggestions.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "拼音匹配 · 选中即搜",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TvColors.TextSecondary,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(pinyinSuggestions) { name ->
-                        PinyinSuggestionChip(name) {
-                            fieldValue = queryFieldValue(name)
-                            actions.updateSearchQuery(name)
-                            actions.submitSearch()
-                        }
-                    }
-                }
             }
             Spacer(modifier = Modifier.height(12.dp))
             val searchProgress = state.searchTotalSources.takeIf { it > 0 }?.let { total ->

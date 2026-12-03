@@ -16,60 +16,41 @@ interface HistoryRepository {
     suspend fun clearHistory(): List<WatchHistoryItem>
 }
 
+/**
+ * 观看历史只保存在内存里：进程退出即清空，不写任何本地文件，
+ * 同时清掉旧版本可能残留的历史文件。
+ */
 class SharedHistoryRepository(context: Context) : HistoryRepository {
-    private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences("watch_history", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences("watch_history", Context.MODE_PRIVATE)
     private val mutex = Mutex()
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
+    private val items = mutableListOf<WatchHistoryItem>()
+
+    init {
+        runCatching { prefs.edit().clear().apply() }
     }
 
     override suspend fun getHistory(): List<WatchHistoryItem> = withContext(Dispatchers.IO) {
-        mutex.withLock { readHistory() }
+        mutex.withLock { items.toList().sortedByDescending { it.updatedAtEpochMs } }
     }
 
     override suspend fun saveProgress(item: WatchHistoryItem): List<WatchHistoryItem> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val updatedItem = item.copy(updatedAtEpochMs = System.currentTimeMillis())
-            val updated = buildList {
-                add(updatedItem)
-                readHistory()
-                    .filterNot { it.apiLineId == item.apiLineId && it.movieId == item.movieId }
-                    .forEach(::add)
-            }.take(MAX_HISTORY_ITEMS)
-            check(prefs.edit().putString(KEY_ITEMS, json.encodeToString(updated)).commit()) {
-                "Unable to save watch history"
-            }
-            updated
+            items.removeAll { it.apiLineId == item.apiLineId && it.movieId == item.movieId }
+            items.add(0, updatedItem)
+            while (items.size > MAX_HISTORY_ITEMS) items.removeAt(items.lastIndex)
+            items.toList()
         }
     }
 
     override suspend fun clearHistory(): List<WatchHistoryItem> = withContext(Dispatchers.IO) {
         mutex.withLock {
-            check(prefs.edit().remove(KEY_ITEMS).commit()) { "Unable to clear watch history" }
+            items.clear()
             emptyList()
         }
     }
 
-    private fun readHistory(): List<WatchHistoryItem> {
-        val raw = prefs.getString(KEY_ITEMS, null) ?: return emptyList()
-        return runCatching {
-            json.decodeFromString<List<WatchHistoryItem>>(raw)
-        }.getOrDefault(emptyList())
-            .filterNot {
-                isBlockedContent(
-                    it.movieName,
-                    it.typeName,
-                    it.remarks,
-                    it.episodeTitle,
-                )
-            }
-            .sortedByDescending { it.updatedAtEpochMs }
-    }
-
     private companion object {
-        const val KEY_ITEMS = "items"
         const val MAX_HISTORY_ITEMS = 100
     }
 }

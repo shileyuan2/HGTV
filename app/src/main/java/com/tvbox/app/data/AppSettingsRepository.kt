@@ -31,33 +31,28 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         explicitNulls = false
     }
 
+    /**
+     * 只有“视频源”相关配置会保留：自定义视频接口、首页默认源、电视源、是否已选过源。
+     * 其余开关与播放偏好每次启动都回到默认值，保证每次打开都像新装一样干净。
+     */
     override suspend fun getSettings(): AppSettings = withContext(Dispatchers.IO) {
-        val aiProviderId = prefs.getString(KEY_AI_PROVIDER_ID, null) ?: AiProviders.default.id
-        AppSettings(
+        val raw = AppSettings(
             homeApiLineId = prefs.getString(KEY_HOME_API_LINE_ID, AppSettings().homeApiLineId)
                 ?: AppSettings().homeApiLineId,
             homeSourcePromptHandled = prefs.getBoolean(KEY_HOME_SOURCE_PROMPT_HANDLED, false),
             customVideoApiLines = readCustomVideoApiLines(),
-            theme = TvTheme.fromStorageKey(prefs.getString(KEY_THEME, TvTheme.Cinema.storageKey)),
-            fontScale = TvFontScale.fromStorageKey(prefs.getString(KEY_FONT_SCALE, TvFontScale.Normal.storageKey)),
-            aiProviderId = aiProviderId,
-            aiModelConfigs = readAiModelConfigs(aiProviderId),
-            customAiConfig = prefs.getString(KEY_CUSTOM_AI_CONFIG, null)?.let { raw ->
-                runCatching { json.decodeFromString<CustomAiConfig>(raw) }.getOrNull()
-            },
-            checkUpdatesOnStartup = prefs.getBoolean(KEY_CHECK_UPDATES_ON_STARTUP, true),
-            playbackAgentAutoSwitchEnabled = prefs.getBoolean(KEY_PLAYBACK_AGENT_AUTO_SWITCH, true),
-            videoScaleMode = VideoScaleMode.fromStorageKey(prefs.getString(KEY_VIDEO_SCALE_MODE, null)),
-            deviceMode = DeviceMode.fromStorageKey(prefs.getString(KEY_DEVICE_MODE, null)),
-            defaultIntroSkipSeconds = prefs.getInt(KEY_INTRO_SKIP_DEFAULT, 0).coerceIn(0, MAX_INTRO_SKIP_SECONDS),
-            introSkipOverrides = runCatching {
-                json.decodeFromString<Map<String, Int>>(prefs.getString(KEY_INTRO_SKIP_OVERRIDES, "{}").orEmpty())
-                    .mapValues { it.value.coerceIn(0, MAX_INTRO_SKIP_SECONDS) }
-            }.getOrDefault(emptyMap()),
             tvSources = runCatching {
                 json.decodeFromString<TvSourceSettings>(prefs.getString(KEY_TV_SOURCES, "{}").orEmpty())
             }.getOrDefault(TvSourceSettings()),
         )
+        val sanitized = AppSettings().copy(
+            homeApiLineId = raw.homeApiLineId,
+            homeSourcePromptHandled = raw.homeSourcePromptHandled,
+            customVideoApiLines = raw.customVideoApiLines,
+            tvSources = raw.tvSources,
+        )
+        saveSettings(sanitized)
+        sanitized
     }
 
     override suspend fun saveSettings(settings: AppSettings): AppSettings = withContext(Dispatchers.IO) {

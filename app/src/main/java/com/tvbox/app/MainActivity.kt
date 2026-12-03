@@ -28,7 +28,7 @@ import com.tvbox.app.data.DefaultAppUpdateRepository
 import com.tvbox.app.data.DefaultDoubanHotRepository
 import com.tvbox.app.data.DefaultMovieRepository
 import com.tvbox.app.data.SharedAppSettingsRepository
-import com.tvbox.app.data.SharedDoubanHotCache
+import com.tvbox.app.data.InMemoryDoubanHotCache
 import com.tvbox.app.data.SharedHistoryRepository
 import com.tvbox.app.data.SharedPlaybackHealthRepository
 import com.tvbox.app.data.videoSourceCatalogRepository
@@ -308,7 +308,7 @@ private class TvBoxViewModelFactory(
         return TvBoxViewModel(
             repository = DefaultMovieRepository(),
             doubanHotRepository = DefaultDoubanHotRepository(
-                cache = SharedDoubanHotCache(activity.applicationContext),
+                cache = InMemoryDoubanHotCache(),
             ),
             appUpdateRepository = DefaultAppUpdateRepository(activity.applicationContext),
             videoSourceCatalogRepository = videoSourceCatalogRepository(activity.applicationContext),
