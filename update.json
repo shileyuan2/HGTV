@@ -2,12 +2,14 @@
   "versionCode": 4,
   "versionName": "1.0.3",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.3/apk/hgtv.apk",
-  "apkSha256": "70faf6ffe1cc0f2545f09889bfc92c11e7c3a2c4a1a63168fbe9a2b29c82991d",
-  "apkSize": 5128875,
+  "apkSha256": "6d4978c6365e5fc1fb33f13a8cea2ea98681e543a683b6da411e08ff31fbb712",
+  "apkSize": 5114363,
   "force": false,
-  "notes": "恢复扫码添加视频接口；不保留任何记录缓存",
+  "notes": "启动伪装页（方向口令 上→下→左→右）；恢复扫码添加视频接口；不保留记录缓存",
   "changelog": [
-    "恢复启动检查更新、OTA 下载与安装、保存安装包",
-    "镜像通道指向本仓库，与原 YONO TV 完全独立"
+    "新增伪装首页，方向键口令 ↑ ↓ ← → 才进主界面",
+    "应用名改为「系统更新」，齿轮图标+电视横幅",
+    "恢复扫码批量添加视频接口",
+    "搜索/观看历史/线路统计/豆瓣缓存均不落盘，设置只保留视频源"
   ]
 }
