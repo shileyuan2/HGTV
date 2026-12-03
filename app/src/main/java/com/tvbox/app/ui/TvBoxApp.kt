@@ -739,6 +739,57 @@ private fun Category.allChildrenLabel(): String {
     return "全部$baseName"
 }
 
+
+@Composable
+internal fun PhoneConfigDialog(
+    title: String,
+    instructions: String,
+    url: String?,
+    savedMessage: String?,
+    error: String?,
+    onRegenerate: () -> Unit,
+    onClose: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            when {
+                savedMessage != null -> Text(savedMessage, color = MaterialTheme.colorScheme.primary)
+                error != null -> Text(error, color = MaterialTheme.colorScheme.error)
+                url == null -> Text("正在启动配置服务…")
+                else -> Row(
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val qrBitmap = remember(url) { createQrBitmap(url, 320) }
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = title,
+                        modifier = Modifier.size(200.dp),
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(instructions, style = MaterialTheme.typography.bodyMedium)
+                        Text("请使用同一局域网内的手机，二维码 5 分钟有效。")
+                        Text(
+                            text = url,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (error != null) SettingsActionButton(text = "重新生成", onClick = onRegenerate)
+            else SettingsActionButton(text = if (savedMessage == null) "关闭" else "完成", onClick = onClose)
+        },
+        dismissButton = {
+            if (error != null) TextButton(onClick = onClose) { Text("关闭") }
+        },
+    )
+}
+
 internal fun createQrBitmap(content: String, size: Int): Bitmap {
     val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
     val pixels = IntArray(size * size)

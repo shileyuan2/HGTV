@@ -16,7 +16,6 @@ import com.tvbox.app.data.MovieDetailUpdate
 import com.tvbox.app.data.PlaybackHealthRepository
 import com.tvbox.app.data.PhoneFormServer
 import com.tvbox.app.data.PhoneFormSubmission
-import com.tvbox.app.data.userAiRequestConfigOrNull
 import com.tvbox.app.data.normalizeTvSubscriptionUrl
 import com.tvbox.app.data.tvSourcePhoneForm
 import com.tvbox.app.data.getHomeCategoriesOrNull
@@ -477,7 +476,7 @@ class TvBoxViewModel(
     }
 
     private fun openSettings(returnTo: TvScreen) {
-        _state.update { it.copy(screen = TvScreen.Settings, settingsReturnScreen = returnTo, updateError = null) }
+        _state.update { it.copy(screen = TvScreen.Settings, settingsReturnScreen = returnTo) }
         refreshPlaybackHealth()
     }
 
@@ -1666,11 +1665,6 @@ class TvBoxViewModel(
     }
 
     override fun onCleared() {
-        closePhoneSearchDialog()
-        activeAiConfigServer?.stop()
-        activeAiConfigServer = null
-        activeVideoConfigServer?.stop()
-        activeVideoConfigServer = null
         closeTvSourceQr()
         super.onCleared()
     }
