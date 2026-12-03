@@ -74,14 +74,10 @@ class GateActivity : ComponentActivity() {
     }
 
     private companion object {
-        /** ↑ ↑ ↓ ↓ ← → ← →（遥控器方向键依次按，间隔内有效）。 */
+        /** 初始口令：上 → 下 → 左 → 右（遥控器方向键依次按，间隔内有效）。 */
         val SECRET_SEQUENCE = intArrayOf(
             KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT,
         )
