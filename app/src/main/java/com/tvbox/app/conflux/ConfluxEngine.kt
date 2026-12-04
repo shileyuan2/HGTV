@@ -305,6 +305,16 @@ class ConfluxEngine(private val context: Context) {
   window.__seq = 0;
   window.__settings = {};
   window.definePackage = function (p) { window.__pkg = p; };
+  /* 插件脚本会用全局 ExtensionError 抛业务错误，运行时必须提供，否则直接 ReferenceError。 */
+  window.ExtensionError = function (payload) {
+    payload = payload || {};
+    this.name = 'ExtensionError';
+    this.code = payload.code || 'internal';
+    this.message = payload.message || ('扩展错误 ' + this.code);
+    this.retryable = !!payload.retryable;
+  };
+  window.ExtensionError.prototype = Object.create(Error.prototype);
+  ExtensionError = window.ExtensionError;
   function httpReq(method, url, body, options) {
     return new Promise(function (resolve, reject) {
       var id = 'h' + (++window.__seq);
@@ -399,9 +409,16 @@ class ConfluxEngine(private val context: Context) {
       Promise.resolve(fn.call(ext, ctx, input)).then(function (value) {
         ConfluxHost.invokeResult(callId, JSON.stringify({ ok: true, value: value === undefined ? null : value }));
       }, function (error) {
+        var msg = '';
+        if (error && error.message) msg = String(error.message);
+        else if (error && error.code) msg = '扩展错误 ' + error.code;
+        else {
+          try { msg = JSON.stringify(error); } catch (e) { msg = String(error); }
+        }
+        if (!msg || msg === 'undefined' || msg === 'null') msg = '扩展返回了空异常';
         ConfluxHost.invokeResult(callId, JSON.stringify({
           ok: false,
-          message: (error && error.message) ? error.message : String(error),
+          message: msg,
           code: (error && error.code) || 'internal'
         }));
       });
