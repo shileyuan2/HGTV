@@ -159,6 +159,7 @@ data class TvBoxUiState(
     val tvSourceEditor: TvSourceEditorState? = null,
     val videoApiConfigDialogVisible: Boolean = false,
     val videoApiConfigServerUrl: String? = null,
+    val videoApiConfigServerUrls: List<String> = emptyList(),
     val videoApiConfigServerError: String? = null,
     val videoApiConfigSavedMessage: String? = null,
     val appSettingsLoaded: Boolean = false,
@@ -1869,16 +1870,14 @@ class TvBoxViewModel(
         lateinit var server: PhoneFormServer
         server = videoApiConfigServer(
             scope = viewModelScope,
-            onSubmit = { submittedName, submittedUrl ->
+            onSubmit = { entries ->
                 withContext(Dispatchers.Main.immediate) {
                     if (activeVideoConfigServer !== server || !server.isSessionActive ||
                         _state.value.screen != TvScreen.Settings
                     ) {
                         PhoneFormSubmission.Inactive("电视已离开此配置会话，请重新扫码。")
                     } else {
-                        applyCustomVideoApiFromPhone(submittedName, submittedUrl)?.let {
-                            PhoneFormSubmission.Invalid(it)
-                        } ?: PhoneFormSubmission.Accepted
+                        applyCustomVideoApisFromPhone(entries)
                     }
                 }
             },
@@ -1907,7 +1906,11 @@ class TvBoxViewModel(
                     if (activeVideoConfigServer === server && server.isSessionActive) {
                         _state.update {
                             if (it.videoApiConfigSavedMessage != null) it
-                            else it.copy(videoApiConfigServerUrl = url, videoApiConfigServerError = null)
+                            else it.copy(
+                                videoApiConfigServerUrl = url,
+                                videoApiConfigServerUrls = server.sessionUrls,
+                                videoApiConfigServerError = null,
+                            )
                         }
                     }
                 }
@@ -1941,33 +1944,35 @@ class TvBoxViewModel(
         }
     }
 
-    private fun applyCustomVideoApiFromPhone(lineName: String, apiUrl: String): String? {
-        val normalizedName = lineName.trim()
-        val normalizedUrl = normalizeMacCmsApiUrl(apiUrl)
-            ?: return "请输入 http:// 或 https:// 开头的 MacCms 接口地址。"
-        if (normalizedName.isBlank()) {
-            return "接口名称需要填写。"
-        }
+    private fun applyCustomVideoApisFromPhone(entriesText: String): PhoneFormSubmission {
+        val parsed = parseVideoApiEntries(entriesText)
+        if (parsed.error != null) return PhoneFormSubmission.Invalid(parsed.error)
+        if (parsed.lines.isEmpty()) return PhoneFormSubmission.Invalid("没有可添加的接口，请每行写一个。")
 
-        val customLine = CustomVideoApiLine(
-            id = customVideoApiLineId(normalizedUrl),
-            name = normalizedName,
-            baseUrl = normalizedUrl,
-        )
         val currentSettings = _state.value.appSettings
-        val customLines = (currentSettings.customVideoApiLines
-            .filterNot { it.id == customLine.id || it.baseUrl.equals(customLine.baseUrl, ignoreCase = true) } +
-            customLine)
+        val newLines = parsed.lines.map { (name, url) ->
+            CustomVideoApiLine(
+                id = customVideoApiLineId(url),
+                name = name,
+                baseUrl = url,
+            )
+        }
+        val merged = buildList {
+            addAll(currentSettings.customVideoApiLines.filterNot { old ->
+                newLines.any { it.id == old.id || it.baseUrl.equals(old.baseUrl, ignoreCase = true) }
+            })
+            addAll(newLines)
+        }
         val settings = currentSettings.copy(
-            homeApiLineId = customLine.id,
-            customVideoApiLines = customLines,
+            homeApiLineId = newLines.first().id,
+            customVideoApiLines = merged,
         )
         saveSettings(settings)
         repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
         _state.update {
             it.copy(
                 apiLines = repository.apiLines,
-                selectedApiLineId = customLine.id,
+                selectedApiLineId = newLines.first().id,
                 appSettings = settings,
                 selectedParentCategoryId = null,
                 selectedCategoryId = null,
@@ -1978,12 +1983,13 @@ class TvBoxViewModel(
                 total = 0,
                 homeError = null,
                 videoApiConfigServerUrl = null,
+                videoApiConfigServerUrls = emptyList(),
                 videoApiConfigServerError = null,
-                videoApiConfigSavedMessage = "已添加视频接口：${customLine.name}",
+                videoApiConfigSavedMessage = "已添加 ${newLines.size} 个视频接口，共 ${merged.size} 个",
             )
         }
         refreshHome()
-        return null
+        return PhoneFormSubmission.Accepted
     }
 
     override fun onCleared() {
@@ -2114,4 +2120,65 @@ private class DefaultPlaybackHealthRepositoryPlaceholder : PlaybackHealthReposit
     override suspend fun recordSuccess(key: String, nowMs: Long): PlaybackHealthSnapshot = PlaybackHealthSnapshot()
 
     override suspend fun clear(): PlaybackHealthSnapshot = PlaybackHealthSnapshot()
+}
+
+private data class ParsedVideoApiEntries(
+    val lines: List<Pair<String, String>>,
+    val error: String? = null,
+)
+
+/** 每行一个接口：`名称,地址` / `名称|地址` / `地址`；不限条数。 */
+private fun parseVideoApiEntries(text: String): ParsedVideoApiEntries {
+    val result = mutableListOf<Pair<String, String>>()
+    val invalid = mutableListOf<String>()
+    var index = 0
+    text.lineSequence().forEach { raw ->
+        val line = raw.trim()
+        if (line.isEmpty() || line.startsWith("#")) return@forEach
+        index++
+        val name: String
+        val urlRaw: String
+        when {
+            line.contains(',') -> {
+                val parts = line.split(',', limit = 2)
+                name = parts[0].trim()
+                urlRaw = parts[1].trim()
+            }
+            line.contains('|') -> {
+                val parts = line.split('|', limit = 2)
+                name = parts[0].trim()
+                urlRaw = parts[1].trim()
+            }
+            line.contains('\t') -> {
+                val parts = line.split('\t', limit = 2)
+                name = parts[0].trim()
+                urlRaw = parts[1].trim()
+            }
+            else -> {
+                val parts = line.split(Regex("\\s+"))
+                val last = parts.last()
+                if (last.startsWith("http://", true) || last.startsWith("https://", true)) {
+                    name = line.removeSuffix(last).trim()
+                    urlRaw = last
+                } else {
+                    name = ""
+                    urlRaw = line
+                }
+            }
+        }
+        val url = normalizeMacCmsApiUrl(urlRaw)
+        if (url == null) {
+            invalid += "第 $index 行地址无效"
+            return@forEach
+        }
+        val finalName = name.ifBlank {
+            runCatching { java.net.URI(url).host }.getOrNull()?.substringAfterLast('.')?.ifBlank { null } ?: "接口 $index"
+        }
+        result += finalName to url
+    }
+    if (invalid.isNotEmpty()) {
+        return ParsedVideoApiEntries(emptyList(), invalid.take(3).joinToString("；") + if (invalid.size > 3) "…" else "")
+    }
+    val deduped = result.distinctBy { it.second.lowercase() }
+    return ParsedVideoApiEntries(deduped)
 }

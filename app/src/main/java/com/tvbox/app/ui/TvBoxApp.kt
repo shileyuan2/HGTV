@@ -922,6 +922,7 @@ internal fun PhoneConfigDialog(
     title: String,
     instructions: String,
     url: String?,
+    altUrls: List<String> = emptyList(),
     savedMessage: String?,
     error: String?,
     onRegenerate: () -> Unit,
@@ -953,6 +954,20 @@ internal fun PhoneConfigDialog(
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        altUrls.filter { it != url }.take(3).forEach { alt ->
+                            Text(
+                                text = alt,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        if (altUrls.size > 1) {
+                            Text(
+                                text = "手机打不开上面的地址，就手动输入下面这些。",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             }

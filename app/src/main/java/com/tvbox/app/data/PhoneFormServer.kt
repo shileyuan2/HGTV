@@ -59,13 +59,17 @@ internal class PhoneFormServer(
     private var listener: ServerSocket? = null
     private val token = UUID.randomUUID().toString().replace("-", "")
     @Volatile private var deadlineNanos = 0L
+    /** 本次会话所有可用访问地址（首选在前）。 */
+    var sessionUrls: List<String> = emptyList()
+        private set
     val isSessionActive: Boolean get() = !closed.get() && System.nanoTime() < deadlineNanos
 
     fun start(): String {
         val socket = ServerSocket()
         try {
-            val host = hostProvider()
-            socket.bind(InetSocketAddress(InetAddress.getByName(host), 0), 8)
+            // 绑定通配地址：电视可能有 Wi-Fi / 网口多个 IP，绑死某一个会导致手机连不上。
+            socket.bind(InetSocketAddress(0), 8)
+            val preferred = runCatching { hostProvider() }.getOrNull()
             synchronized(lock) {
                 check(scope.isActive && !closed.get() && listener == null) { EXPIRED_MESSAGE }
                 listener = socket
@@ -95,7 +99,11 @@ internal class PhoneFormServer(
                     stop()
                 }
             }
-            return "http://$host:${socket.localPort}/?token=$token"
+            val port = socket.localPort
+            val hosts = phoneFormLocalAddresses(preferred)
+            if (hosts.isEmpty()) throw IllegalStateException("未找到局域网地址。")
+            sessionUrls = hosts.map { "http://$it:$port/?token=$token" }
+            return sessionUrls.first()
         } catch (error: Throwable) {
             runCatching { socket.close() }
             stop()
@@ -137,8 +145,8 @@ internal class PhoneFormServer(
                 method == "POST" && (path == submitPath || path == dataRoute?.path) -> {
                     if (headers["transfer-encoding"] != null) throw BadRequest()
                     val length = headers["content-length"]?.toIntOrNull() ?: throw BadRequest()
-                    if (length !in 0..4_096) {
-                        respondMessage(socket, 413, "输入内容过长。")
+                    if (length !in 0..MAX_FORM_BYTES) {
+                        respondMessage(socket, 413, "内容过长，请拆成两次提交。")
                         return
                     }
                     if (headers["content-type"]?.substringBefore(';')?.trim() != "application/x-www-form-urlencoded") {
@@ -285,6 +293,18 @@ internal fun phoneFormDocument(content: String): String = """
 internal fun String.phoneFormEscape(): String = replace("&", "&amp;").replace("<", "&lt;")
     .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 
+internal fun phoneFormLocalAddresses(preferred: String? = null): List<String> {
+    val all = NetworkInterface.getNetworkInterfaces().toList()
+        .filter { it.isUp && !it.isLoopback }
+        .flatMap { it.inetAddresses.toList() }
+        .filterIsInstance<Inet4Address>()
+        .filter { it.isSiteLocalAddress && !it.isLoopbackAddress }
+        .mapNotNull { it.hostAddress }
+        .distinct()
+    return if (preferred != null && preferred in all) listOf(preferred) + all.filter { it != preferred }
+    else all
+}
+
 internal fun phoneFormLocalAddress(): String = NetworkInterface.getNetworkInterfaces().toList()
     .filter { it.isUp && !it.isLoopback }
     .flatMap { it.inetAddresses.toList() }
@@ -292,5 +312,6 @@ internal fun phoneFormLocalAddress(): String = NetworkInterface.getNetworkInterf
     .firstOrNull { it.isSiteLocalAddress && !it.isLoopbackAddress }?.hostAddress
     ?: error("未找到局域网地址。手机和盒子需要处于可互通的同一局域网。")
 
+private const val MAX_FORM_BYTES = 262_144
 private const val EXPIRED_MESSAGE = "二维码已失效，请回到电视重新打开。"
 internal const val PHONE_FORM_TTL_MILLIS = 5 * 60_000L

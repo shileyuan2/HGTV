@@ -72,8 +72,9 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
     if (state.videoApiConfigDialogVisible) {
         PhoneConfigDialog(
             title = "扫码添加视频接口",
-            instructions = "用手机扫描二维码，填写接口名称和 MacCms 地址，确认后自动同步到电视。",
+            instructions = "手机扫码后，把要加的接口逐行粘贴进去（名称,地址 或只写地址），一次可以加任意多条。",
             url = state.videoApiConfigServerUrl,
+            altUrls = state.videoApiConfigServerUrls,
             savedMessage = state.videoApiConfigSavedMessage,
             error = state.videoApiConfigServerError,
             onRegenerate = actions::openVideoApiConfigDialog,
