@@ -1,14 +1,14 @@
 {
-  "versionCode": 46,
-  "versionName": "1.0.45",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.45/apk/hgtv.apk",
-  "apkSha256": "1856f9a8bc0138d6570d0062d0b7ad881d03b3e18cd97bf0e466eed0ef280718",
-  "apkSize": 5229055,
+  "versionCode": 47,
+  "versionName": "1.0.46",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.46/apk/hgtv.apk",
+  "apkSha256": "db5d631b402330161ddec7a0083a7a240055f83e5b495373a9bc85f69cb89298",
+  "apkSize": 5245439,
   "force": false,
-  "notes": "黄果接口域名换成 mxz58.rxzfszht.cc；补 ExtensionError、报错可读",
+  "notes": "扩展源首页选主入口，改用脚本 next 游标翻页，不再只有 20 部",
   "changelog": [
-    "黄果短剧脚本里的 huangguoai.com 统一替换为 mxz58.rxzfszht.cc（安装时替换，已装的包读取时自动改）",
-    "运行时补上全局 ExtensionError，磁力熊等包的报错分支不再崩",
-    "空异常统一显示「扩展返回了空异常」，失败能看见原因"
+    "扩展源首页入口改为优先 browse/newest/all 主列表，不再落到只出一页的榜单上（黄果原来首页走推荐榜，只出 20 部）",
+    "翻页改用插件返回的 next 游标原样回传，抖音直播这类带 seen 游标的包第 2 页不再报错",
+    "上一页没有 next 就直接判定到底，不再拿伪造页码去请求"
   ]
 }
