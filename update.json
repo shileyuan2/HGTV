@@ -1,15 +1,14 @@
 {
-  "versionCode": 44,
-  "versionName": "1.0.43",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.43/apk/hgtv.apk",
-  "apkSha256": "f430fa8683ff9b71ec331058319eec250f3bfeddb52a9a6c4cb3a687e111ce94",
+  "versionCode": 46,
+  "versionName": "1.0.45",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.45/apk/hgtv.apk",
+  "apkSha256": "1856f9a8bc0138d6570d0062d0b7ad881d03b3e18cd97bf0e466eed0ef280718",
   "apkSize": 5229055,
   "force": false,
-  "notes": "列表请求改用每个包自己声明的 ref，修复扩展源全部无内容",
+  "notes": "黄果接口域名换成 mxz58.rxzfszht.cc；补 ExtensionError、报错可读",
   "changelog": [
-    "安装时解析每个扩展的 ref（黑桃 heitao:list、瓜子 list:all、磁力熊 cx:list:… 等），请求列表改用它",
-    "已装好的包不用重装，首次访问时自动补解析 ref",
-    "分类 tabs 同样改用真实 ref",
-    "失败提示保留脚本原文"
+    "黄果短剧脚本里的 huangguoai.com 统一替换为 mxz58.rxzfszht.cc（安装时替换，已装的包读取时自动改）",
+    "运行时补上全局 ExtensionError，磁力熊等包的报错分支不再崩",
+    "空异常统一显示「扩展返回了空异常」，失败能看见原因"
   ]
 }
