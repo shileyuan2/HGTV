@@ -2,7 +2,7 @@
   "versionCode": 13,
   "versionName": "1.0.12",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.12/apk/hgtv.apk",
-  "apkSha256": "cd8722201183f47a6ab41f6d2bd1d00c7173c1e520d63365c82db26f26899979",
+  "apkSha256": "706dab150434e0acab89db0c37cabf4c033482d3df0c7489ea50fb8d498e7a8d",
   "apkSize": 5130747,
   "force": false,
   "notes": "关闭数据源后，搜索与详情不再请求它",
