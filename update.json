@@ -2,7 +2,7 @@
   "versionCode": 16,
   "versionName": "1.0.15",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.15/apk/hgtv.apk",
-  "apkSha256": "f85e2e7a3714eb099c94f68d32f7bd2755d9d7c2365a775f2aa9ee91d9af38a6",
+  "apkSha256": "e02f048251d9f6592f75b2a21a6e1de37d39bb15bd51d47e9b306e01051580cc",
   "apkSize": 5147131,
   "force": false,
   "notes": "播放中断先原地重连再换线，错误文案翻成中文",
