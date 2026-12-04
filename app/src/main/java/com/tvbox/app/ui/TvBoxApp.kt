@@ -997,7 +997,7 @@ internal fun PhoneConfigDialog(
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(instructions, style = MaterialTheme.typography.bodyMedium)
-                        Text("请使用同一局域网内的手机，二维码 5 分钟有效。")
+                        Text("请使用同一局域网内的手机，二维码 10 分钟有效。")
                         Text(
                             text = url,
                             color = MaterialTheme.colorScheme.primary,

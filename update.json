@@ -1,11 +1,11 @@
 {
-  "versionCode": 19,
-  "versionName": "1.0.18",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.18/apk/hgtv.apk",
+  "versionCode": 20,
+  "versionName": "1.0.19",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.19/apk/hgtv.apk",
   "apkSha256": "bc4d0320f9d54c315922f637288853d43e90ce5cb3057d111d4e2c04d01ed4b9",
   "apkSize": 5147131,
   "force": false,
-  "notes": "导入自定义源自动去重（忽略 http/https、大小写、结尾斜杠）",
+  "notes": "扫码接口改为按实际出口网卡给地址，二维码有效期延长",
   "changelog": [
     "设置页新增「从文件导入接口」，U 盘放 txt 即可批量导入",
     "扫码弹窗补充排查提示（同 Wi-Fi、AP 隔离）"

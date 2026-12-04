@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import java.io.InputStream
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.DatagramSocket
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
@@ -293,25 +294,55 @@ internal fun phoneFormDocument(content: String): String = """
 internal fun String.phoneFormEscape(): String = replace("&", "&amp;").replace("<", "&lt;")
     .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 
-internal fun phoneFormLocalAddresses(preferred: String? = null): List<String> {
-    val all = NetworkInterface.getNetworkInterfaces().toList()
-        .filter { it.isUp && !it.isLoopback }
-        .flatMap { it.inetAddresses.toList() }
-        .filterIsInstance<Inet4Address>()
-        .filter { it.isSiteLocalAddress && !it.isLoopbackAddress }
-        .mapNotNull { it.hostAddress }
-        .distinct()
-    return if (preferred != null && preferred in all) listOf(preferred) + all.filter { it != preferred }
-    else all
+/**
+ * 之前是“谁先枚举到就用谁”，电视同时有网线和 Wi-Fi 时会随机命中一个没走流量通道的网卡，
+ * 表现就是扫码一会儿能连一会儿不能。这里改成按真正对外路由的网卡优先，并排除 P2P / 热点 / VPN 这类假地址。
+ */
+private fun routedLocalAddress(): String? = runCatching {
+    DatagramSocket().use { socket ->
+        // 只做路由查询，不发包：connect 之后 localAddress 就是实际出口网卡地址。
+        socket.connect(InetAddress.getByName("223.5.5.5"), 53)
+        (socket.localAddress as? Inet4Address)?.hostAddress
+    }
+}.getOrNull()
+
+private fun interfaceScore(name: String): Int {
+    val lower = name.lowercase()
+    return when {
+        lower.startsWith("wlan") -> 0
+        lower.startsWith("eth") -> 1
+        lower.startsWith("en") -> 1
+        lower.startsWith("ap") -> 5
+        lower.startsWith("p2p") -> 6
+        lower.startsWith("tun") || lower.startsWith("ppp") || lower.startsWith("rmnet") -> 9
+        else -> 3
+    }
 }
 
-internal fun phoneFormLocalAddress(): String = NetworkInterface.getNetworkInterfaces().toList()
-    .filter { it.isUp && !it.isLoopback }
-    .flatMap { it.inetAddresses.toList() }
-    .filterIsInstance<Inet4Address>()
-    .firstOrNull { it.isSiteLocalAddress && !it.isLoopbackAddress }?.hostAddress
-    ?: error("未找到局域网地址。手机和盒子需要处于可互通的同一局域网。")
+internal fun phoneFormLocalAddresses(preferred: String? = null): List<String> {
+    val routed = routedLocalAddress()
+    val all = NetworkInterface.getNetworkInterfaces().toList()
+        .filter { it.isUp && !it.isLoopback }
+        .sortedBy { interfaceScore(it.name) }
+        .flatMap { nic ->
+            nic.inetAddresses.toList()
+                .filterIsInstance<Inet4Address>()
+                .filter { it.isSiteLocalAddress && !it.isLoopbackAddress }
+                .mapNotNull { it.hostAddress }
+        }
+        .distinct()
+    val ordered = buildList {
+        if (preferred != null && preferred in all) add(preferred)
+        if (routed != null && routed in all && routed !in this) add(routed)
+        addAll(all.filter { it !in this })
+    }
+    return ordered.ifEmpty { listOfNotNull(preferred, routed).distinct() }
+}
+
+internal fun phoneFormLocalAddress(): String =
+    phoneFormLocalAddresses().firstOrNull()
+        ?: error("未找到局域网地址。手机和盒子需要处于可互通的同一局域网。")
 
 private const val MAX_FORM_BYTES = 262_144
 private const val EXPIRED_MESSAGE = "二维码已失效，请回到电视重新打开。"
-internal const val PHONE_FORM_TTL_MILLIS = 5 * 60_000L
+internal const val PHONE_FORM_TTL_MILLIS = 10 * 60_000L
