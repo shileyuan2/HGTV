@@ -64,7 +64,7 @@ class ConfluxEngine(private val context: Context) {
     suspend fun describe(script: String): JsonObject? {
         val raw = withContext(Dispatchers.Main) {
             ensureLoaded("__describe__", script)
-            evalJs("window.__cfDescribe ? window.__cfDescribe() : 'null'")
+            evalJsAwait("window.__cfDescribe ? window.__cfDescribe() : 'null'")
         } ?: return null
         return runCatching { json.parseToJsonElement(unescapeJsString(raw)).jsonObject }.getOrNull()
     }
