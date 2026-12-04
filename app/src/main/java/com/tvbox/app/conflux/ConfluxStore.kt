@@ -59,6 +59,23 @@ data class ConfluxPackage(
             ?: extensions.firstOrNull { it.type == "widget" && !it.refId.isNullOrBlank() })?.refSource ?: "custom"
 }
 
+/**
+ * 站点换域名时，脚本里写死的接口域名可以在这一层替换，不用等上游更新脚本。
+ * 只在安装/读取脚本时做文本替换，md5 校验仍按原始文件比对。
+ */
+object ConfluxMirrors {
+    val HOSTS: List<Pair<String, String>> = listOf(
+        "https://huangguoai.com" to "https://mxz58.rxzfszht.cc",
+        "http://huangguoai.com" to "https://mxz58.rxzfszht.cc",
+    )
+
+    fun apply(script: String): String {
+        var out = script
+        HOSTS.forEach { (from, to) -> out = out.replace(from, to) }
+        return out
+    }
+}
+
 /** Conflux 扩展包的安装、启用与脚本落盘。 */
 class ConfluxStore(context: Context) {
 
@@ -93,8 +110,14 @@ class ConfluxStore(context: Context) {
 
     private fun confluxDir(): File = File(appContext.filesDir, "conflux").apply { mkdirs() }
 
-    fun readScript(pkg: ConfluxPackage): String? =
-        runCatching { scriptFile(pkg.id).takeIf { it.isFile }?.readText() }.getOrNull()
+    fun readScript(pkg: ConfluxPackage): String? = runCatching {
+        val file = scriptFile(pkg.id).takeIf { it.isFile } ?: return@runCatching null
+        val raw = file.readText()
+        val patched = ConfluxMirrors.apply(raw)
+        // 老版本装的包里还是旧域名，读到时顺手改掉并存回去，不用重装。
+        if (patched != raw) runCatching { file.writeText(patched) }
+        patched
+    }.getOrNull()
 
     /** 从订阅 JSON 文本安装；返回成功安装的数量，失败原因放 second。 */
     suspend fun installFromSubscriptionJson(
@@ -155,7 +178,7 @@ class ConfluxStore(context: Context) {
                 lastError = "$title 没有可用的扩展"
                 return@forEach
             }
-            scriptFile(pid).writeText(script)
+            scriptFile(pid).writeText(ConfluxMirrors.apply(script))
             val pkg = ConfluxPackage(
                 id = pid,
                 title = descriptor.str("title") ?: title,
