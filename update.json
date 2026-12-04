@@ -1,14 +1,15 @@
 {
-  "versionCode": 34,
-  "versionName": "1.0.33",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.33/apk/hgtv.apk",
-  "apkSha256": "37da85f058a1e71b5f6ae382e5b73570675c60e319183f4eacd470a92db7c7dd",
+  "versionCode": 36,
+  "versionName": "1.0.35",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.35/apk/hgtv.apk",
+  "apkSha256": "ee124d2a4481dde4d8b54002ef725d47c51d79edc377516349b44e95bb443cb6",
   "apkSize": 5163519,
   "force": false,
-  "notes": "手机首页海报固定一行 3 张",
+  "notes": "手机首页两列、去掉继续观看栏目",
   "changelog": [
-    "手机竖屏首页固定一行 3 张海报（不受主题、字号影响）",
-    "其余功能与 1.0.32 一致：观看/搜索历史保留、竖屏入口、视频按比例自动横竖、播放器返回键、点画面暂停、伪装页竖版",
+    "手机竖屏首页回到一行 2 张，封面文字看得清",
+    "首页删除「继续观看」栏目，要看进度请到历史页",
+    "其余同前：历史保留、竖屏入口、自动横竖、播放器返回键、点画面暂停、伪装页竖版",
     "电视端规则保持不变"
   ]
 }
