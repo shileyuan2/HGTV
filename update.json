@@ -1,14 +1,14 @@
 {
-  "versionCode": 25,
-  "versionName": "1.0.24",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.24/apk/hgtv.apk",
-  "apkSha256": "1e0465ddb9dab65f85728d0ca87dbba1faa15690185dd8a64e460def117f0644",
-  "apkSize": 5163515,
+  "versionCode": 26,
+  "versionName": "1.0.25",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.25/apk/hgtv.apk",
+  "apkSha256": "b59ce7601f071aeb1c54cc17e9c5e41da92fcee5005465e52c93255ae99b6d96",
+  "apkSize": 5163519,
   "force": false,
-  "notes": "默认播放速度改为 2 倍；首页下滑后按返回先回顶部",
+  "notes": "手机端支持滑动输入方向口令；默认 2 倍速；首页返回先回顶部",
   "changelog": [
-    "所有影片、所有设备进入播放器默认 2 倍速，播放中仍可切换",
-    "首页往下翻后按返回键先回到顶部，再按一次才退出应用",
-    "首页数据源星标收藏保持上一版效果"
+    "伪装页支持手指滑动：上划=上键、下划=下键、左划=左键、右划=右键",
+    "手机按 ↑↓←→ 顺序划四下即可进入影视界面",
+    "默认播放速度 2 倍、首页下滑返回先回顶部保持不变"
   ]
 }
