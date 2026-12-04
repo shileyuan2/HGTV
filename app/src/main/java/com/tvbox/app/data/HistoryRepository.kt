@@ -1,4 +1,4 @@
-package com.tvbox.app.data
+﻿package com.tvbox.app.data
 
 import android.content.Context
 import com.tvbox.app.domain.WatchHistoryItem
@@ -17,16 +17,31 @@ interface HistoryRepository {
 }
 
 /**
- * 观看历史只保存在内存里：进程退出即清空，不写任何本地文件，
- * 同时清掉旧版本可能残留的历史文件。
+ * 观看历史：手机端（persistOnDisk=true）落盘保留，杀掉进程再进 App 还能续播；
+ * 电视端维持原策略——只放内存、退出即清空，并在启动时清掉残留文件。
+ * 两套规则由设备模式决定，互不影响。
  */
-class SharedHistoryRepository(context: Context) : HistoryRepository {
+class SharedHistoryRepository(
+    context: Context,
+    private val persistOnDisk: Boolean = false,
+) : HistoryRepository {
     private val prefs = context.applicationContext.getSharedPreferences("watch_history", Context.MODE_PRIVATE)
     private val mutex = Mutex()
     private val items = mutableListOf<WatchHistoryItem>()
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     init {
-        runCatching { prefs.edit().clear().apply() }
+        if (persistOnDisk) {
+            runCatching {
+                val raw = prefs.getString(KEY_HISTORY, null)
+                if (!raw.isNullOrBlank()) {
+                    items.addAll(json.decodeFromString<List<WatchHistoryItem>>(raw))
+                        .filterNot { isBlockedContent(it.movieName, it.remarks, it.typeName) }
+                }
+            }
+        } else {
+            runCatching { prefs.edit().clear().apply() }
+        }
     }
 
     override suspend fun getHistory(): List<WatchHistoryItem> = withContext(Dispatchers.IO) {
@@ -39,6 +54,7 @@ class SharedHistoryRepository(context: Context) : HistoryRepository {
             items.removeAll { it.apiLineId == item.apiLineId && it.movieId == item.movieId }
             items.add(0, updatedItem)
             while (items.size > MAX_HISTORY_ITEMS) items.removeAt(items.lastIndex)
+            persist()
             items.toList()
         }
     }
@@ -46,11 +62,20 @@ class SharedHistoryRepository(context: Context) : HistoryRepository {
     override suspend fun clearHistory(): List<WatchHistoryItem> = withContext(Dispatchers.IO) {
         mutex.withLock {
             items.clear()
+            persist()
             emptyList()
+        }
+    }
+
+    private fun persist() {
+        if (!persistOnDisk) return
+        runCatching {
+            prefs.edit().putString(KEY_HISTORY, json.encodeToString(items.toList())).apply()
         }
     }
 
     private companion object {
         const val MAX_HISTORY_ITEMS = 100
+        const val KEY_HISTORY = "items_v1"
     }
 }

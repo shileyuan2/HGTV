@@ -13,6 +13,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -52,6 +56,8 @@ import com.tvbox.app.ui.components.MoviePosterCard
 import com.tvbox.app.ui.components.PageSurface
 import com.tvbox.app.ui.components.tvFocusScale
 import com.tvbox.app.ui.theme.TvColors
+import com.tvbox.app.data.SearchHistoryStore
+import com.tvbox.app.domain.DeviceMode
 import com.tvbox.app.domain.PinyinIndex
 import com.tvbox.app.ui.theme.TvLayout
 
@@ -68,8 +74,22 @@ fun SearchScreen(
             PinyinIndex.remember(state.searchResults.map { it.name })
         }
     }
+    // 手机端才有搜索历史：落盘保留，电视端不展示也不记录，规则分开。
+    val context = LocalContext.current
+    val mobile = remember { context.detectDeviceMode() == DeviceMode.Mobile }
+    val historyStore = remember { if (mobile) SearchHistoryStore(context) else null }
+    var searchHistory by remember { mutableStateOf(historyStore?.queries().orEmpty()) }
     var savedQuery by rememberSaveable { mutableStateOf(state.searchQuery) }
     var fieldValue by remember { mutableStateOf(queryFieldValue(state.searchQuery)) }
+    val runSearch = {
+        val keyword = fieldValue.text.trim()
+        if (keyword.isNotEmpty() && historyStore != null) {
+            searchHistory = historyStore.record(keyword)
+        }
+        actions.updateSearchQuery(fieldValue.text)
+        actions.submitSearch()
+    }
+
     LaunchedEffect(state.searchQuery) {
         if (fieldValue.text != state.searchQuery) {
             fieldValue = queryFieldValue(state.searchQuery)
@@ -106,15 +126,48 @@ fun SearchScreen(
                     singleLine = true,
                     label = { Text("影片名称") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { actions.submitSearch() }),
+                    keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                 )
                 SearchActionButton(
                     text = if (state.searchLoading) "搜索中" else "搜索",
-                    onClick = actions::submitSearch,
+                    onClick = runSearch,
                     enabled = !state.searchLoading,
                     modifier = Modifier.focusRequester(searchButtonFocus),
                 )
                 SearchActionButton(text = "返回", onClick = actions::goBack)
+            }
+            if (searchHistory.isNotEmpty() && fieldValue.text.isBlank()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "最近搜索",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    searchHistory.forEach { keyword ->
+                        Surface(
+                            onClick = {
+                                fieldValue = queryFieldValue(keyword)
+                                searchHistory = historyStore?.record(keyword) ?: searchHistory
+                                actions.updateSearchQuery(keyword)
+                                actions.submitSearch()
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                        ) {
+                            Text(
+                                text = keyword,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
             }
             Spacer(modifier = Modifier.height(12.dp))
             val searchProgress = state.searchTotalSources.takeIf { it > 0 }?.let { total ->

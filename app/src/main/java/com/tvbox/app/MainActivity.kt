@@ -30,6 +30,7 @@ import com.tvbox.app.data.DefaultDoubanHotRepository
 import com.tvbox.app.data.DefaultMovieRepository
 import android.content.pm.ActivityInfo
 import com.tvbox.app.data.SharedAppSettingsRepository
+import com.tvbox.app.domain.DeviceMode
 import com.tvbox.app.ui.detectDeviceMode
 import com.tvbox.app.data.InMemoryDoubanHotCache
 import com.tvbox.app.data.SharedHistoryRepository
@@ -381,7 +382,11 @@ private class TvBoxViewModelFactory(
             videoSourceCatalogRepository = videoSourceCatalogRepository(activity.applicationContext),
             appSettingsRepository = SharedAppSettingsRepository(activity.applicationContext),
             playbackHealthRepository = SharedPlaybackHealthRepository(activity.applicationContext),
-            historyRepository = SharedHistoryRepository(activity.applicationContext),
+            // 手机端保留观看历史，电视端仍然只放内存。
+            historyRepository = SharedHistoryRepository(
+                activity.applicationContext,
+                persistOnDisk = activity.detectDeviceMode() == DeviceMode.Mobile,
+            ),
         ) as T
     }
 }
