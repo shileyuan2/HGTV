@@ -428,16 +428,76 @@ class TvBoxViewModel(
     fun installConfluxFromText(raw: String) {
         val source = confluxSource ?: return
         viewModelScope.launch {
-            _state.update { it.copy(confluxBusy = true, confluxMessage = "正在安装扩展…") }
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    source.installJson(raw) { step ->
-                        _state.update { it.copy(confluxMessage = step) }
+            _state.update { it.copy(confluxBusy = true, confluxMessage = "正在识别订阅…") }
+            val parsed = withContext(Dispatchers.IO) { com.tvbox.app.data.SubscriptionParser.parse(raw) }
+            when {
+                parsed.confluxJson != null -> {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            source.installJson(parsed.confluxJson) { step ->
+                                _state.update { it.copy(confluxMessage = step) }
+                            }
+                        }.getOrElse { 0 to (it.message ?: "安装失败") }
                     }
-                }.getOrElse { 0 to (it.message ?: "安装失败") }
+                    finishConfluxInstall(result.first, result.second)
+                }
+                parsed.cmsSources.isNotEmpty() -> {
+                    val error = addCmsSourcesFromSubscription(parsed.cmsSources)
+                    _state.update {
+                        it.copy(
+                            confluxBusy = false,
+                            confluxPackages = confluxSource?.packages().orEmpty(),
+                            confluxMessage = error ?: "这是影视仓/CMS 订阅，已作为自定义数据源加入 ${parsed.cmsSources.size} 条",
+                        )
+                    }
+                }
+                parsed.nestedUrls.isNotEmpty() -> installNestedSubscriptions(parsed.nestedUrls)
+                else -> _state.update {
+                    it.copy(confluxBusy = false, confluxMessage = com.tvbox.app.data.SubscriptionParser.summarize(parsed))
+                }
             }
-            finishConfluxInstall(result.first, result.second)
         }
+    }
+
+    private suspend fun installNestedSubscriptions(urls: List<String>) {
+        val source = confluxSource ?: return
+        _state.update { it.copy(confluxBusy = true, confluxMessage = "订阅里有 ${urls.size} 个子订阅，正在逐个读取…") }
+        var added = 0
+        var failed = ""
+        withContext(Dispatchers.IO) {
+            urls.take(8).forEachIndexed { index, url ->
+                _state.update { it.copy(confluxMessage = "读取第 ${index + 1}/${minOf(urls.size, 8)} 个子订阅…") }
+                val text = runCatching { source.fetchText(url) }.getOrNull()
+                if (text == null) {
+                    if (failed.isEmpty()) failed = "有子订阅打不开"
+                    return@forEachIndexed
+                }
+                val parsed = com.tvbox.app.data.SubscriptionParser.parse(text)
+                if (parsed.confluxJson != null) {
+                    val result = runCatching {
+                        source.installJson(parsed.confluxJson) { }
+                    }.getOrElse { 0 to null }
+                    added += result.first
+                } else if (parsed.cmsSources.isNotEmpty()) {
+                    addCmsSourcesFromSubscription(parsed.cmsSources)
+                    added += parsed.cmsSources.size
+                }
+            }
+        }
+        _state.update {
+            it.copy(
+                confluxBusy = false,
+                confluxPackages = confluxSource?.packages().orEmpty(),
+                confluxMessage = if (added > 0) "子订阅已导入 $added 条" else (failed.ifBlank { "子订阅里没有可用内容" }),
+            )
+        }
+        refreshApiLinesAfterConfluxChange()
+    }
+
+    /** 影视仓那种 sites 配置：直接变成自定义 CMS 源，自动去重。 */
+    private fun addCmsSourcesFromSubscription(entries: List<Pair<String, String>>): String? {
+        val text = entries.joinToString("\n") { (name, url) -> if (name.isBlank()) url else "$name,$url" }
+        return importVideoApisFromText(text)
     }
 
     fun installConfluxFromUrl(url: String) {
@@ -445,14 +505,20 @@ class TvBoxViewModel(
         if (url.isBlank()) return
         viewModelScope.launch {
             _state.update { it.copy(confluxBusy = true, confluxMessage = "正在读取订阅…") }
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    source.installUrl(url.trim()) { step ->
-                        _state.update { it.copy(confluxMessage = step) }
-                    }
-                }.getOrElse { 0 to (it.message ?: "安装失败") }
+            val fetched = withContext(Dispatchers.IO) {
+                runCatching { source.fetchText(url.trim()) }
             }
-            finishConfluxInstall(result.first, result.second)
+            val text = fetched.getOrNull()
+            if (text.isNullOrBlank()) {
+                _state.update {
+                    it.copy(
+                        confluxBusy = false,
+                        confluxMessage = "订阅地址打不开：${fetched.exceptionOrNull()?.message?.take(60) ?: "网络错误"}",
+                    )
+                }
+                return@launch
+            }
+            installConfluxFromText(text)
         }
     }
 

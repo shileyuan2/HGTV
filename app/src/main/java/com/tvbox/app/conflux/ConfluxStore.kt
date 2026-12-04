@@ -177,6 +177,9 @@ class ConfluxStore(context: Context) {
         }
     }
 
+    /** 抓订阅原文，供上层自己判断格式。 */
+    fun fetchText(url: String): String = download(url)
+
     private fun download(url: String): String {
         val normalized = normalizeUrl(url)
         val first = runCatching { downloadWithOkHttp(normalized) }
