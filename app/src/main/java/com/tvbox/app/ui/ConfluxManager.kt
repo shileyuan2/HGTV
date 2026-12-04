@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
 import com.tvbox.app.conflux.ConfluxPackage
 import com.tvbox.app.ui.components.PageSurface
 import com.tvbox.app.ui.theme.TvColors
@@ -40,7 +41,18 @@ import com.tvbox.app.ui.theme.TvColors
 @Composable
 internal fun ConfluxManagerScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
     var subscriptionUrl by remember { mutableStateOf("") }
+    var pasteDialogVisible by remember { mutableStateOf(false) }
     val packages = state.confluxPackages
+
+    if (pasteDialogVisible) {
+        PasteJsonDialog(
+            onDismiss = { pasteDialogVisible = false },
+            onConfirm = { text ->
+                pasteDialogVisible = false
+                actions.installConfluxFromText(text)
+            },
+        )
+    }
 
     PageSurface { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -51,6 +63,7 @@ internal fun ConfluxManagerScreen(state: TvBoxUiState, actions: TvBoxViewModel) 
             ) {
                 Text("Conflux 扩展源", style = MaterialTheme.typography.headlineLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsActionButton("粘贴 JSON", { pasteDialogVisible = true }, enabled = !state.confluxBusy)
                     SettingsActionButton("从文件安装", { actions.requestConfluxImportFile() }, enabled = !state.confluxBusy)
                     SettingsActionButton("返回", { actions.closeConfluxManager() })
                 }
@@ -164,5 +177,37 @@ private fun ConfluxPackageRow(
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         )
         Switch(checked = pkg.enabled, onCheckedChange = { onToggle(it) })
+    }
+}
+
+@Composable
+private fun PasteJsonDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.widthIn(max = 620.dp),
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("粘贴订阅 JSON", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "浏览器能打开但应用里下载不了时，把订阅内容整段复制过来粘贴到这里。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 260.dp),
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    label = { Text("JSON 内容") },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsActionButton("安装", { onConfirm(text) }, enabled = text.isNotBlank())
+                    SettingsActionButton("取消", onDismiss)
+                }
+            }
+        }
     }
 }

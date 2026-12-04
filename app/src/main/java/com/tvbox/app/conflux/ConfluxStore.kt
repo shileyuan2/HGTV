@@ -158,16 +158,67 @@ class ConfluxStore(context: Context) {
 
     suspend fun installFromUrl(url: String, engine: ConfluxEngine, onProgress: (String) -> Unit): Pair<Int, String?> =
         withContext(Dispatchers.IO) {
-            val raw = runCatching { download(url) }.getOrNull()
-                ?: return@withContext 0 to "订阅地址打不开"
+            val fetched = runCatching { download(url) }
+            val raw = fetched.getOrNull()
+                ?: return@withContext 0 to "订阅地址打不开：${fetched.exceptionOrNull()?.let { describeError(it) } ?: "网络错误"}"
             installFromSubscriptionJson(raw, engine, onProgress)
         }
 
+    private fun describeError(error: Throwable): String {
+        val message = error.message.orEmpty()
+        return when {
+            message.contains("SSL", true) || message.contains("certificate", true) -> "证书校验失败"
+            message.contains("timed out", true) || message.contains("timeout", true) -> "连接超时"
+            message.contains("Unable to resolve host", true) -> "域名解析失败"
+            message.contains("Connection refused", true) -> "对方拒绝连接"
+            message.contains("reset", true) -> "连接被重置"
+            message.isBlank() -> error.javaClass.simpleName
+            else -> message.take(60)
+        }
+    }
+
     private fun download(url: String): String {
-        val request = Request.Builder().url(url).header("User-Agent", "HGTV/Conflux").build()
+        val normalized = normalizeUrl(url)
+        val first = runCatching { downloadWithOkHttp(normalized) }
+        first.getOrNull()?.let { return it }
+        // 有的站只给浏览器放行，换成系统自带连接再试一次。
+        val second = runCatching { downloadWithConnection(normalized) }
+        second.getOrNull()?.let { return it }
+        throw first.exceptionOrNull() ?: second.exceptionOrNull() ?: IllegalStateException("下载失败")
+    }
+
+    private fun normalizeUrl(raw: String): String {
+        val trimmed = raw.trim()
+        return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
+    }
+
+    private fun downloadWithOkHttp(url: String): String {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", BROWSER_UA)
+            .header("Accept", "application/json,text/plain,*/*")
+            .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+            .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}")
             return response.body?.string().orEmpty()
+        }
+    }
+
+    private fun downloadWithConnection(url: String): String {
+        val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", BROWSER_UA)
+            setRequestProperty("Accept", "application/json,text/plain,*/*")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) error("HTTP $code")
+            return connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -181,6 +232,9 @@ class ConfluxStore(context: Context) {
 
     private companion object {
         const val KEY_PACKAGES = "packages_v1"
+        const val BROWSER_UA =
+            "Mozilla/5.0 (Linux; Android 12; SM-S9080) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/120.0.0.0 Mobile Safari/537.36"
     }
 }
 
