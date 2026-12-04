@@ -1,8 +1,8 @@
 {
-  "versionCode": 28,
-  "versionName": "1.0.27",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.27/apk/hgtv.apk",
-  "apkSha256": "cc3a8efa54ee76f1d08cc19378fb330efd82a37bc5082905968164f0f373dbdb",
+  "versionCode": 31,
+  "versionName": "1.0.30",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.30/apk/hgtv.apk",
+  "apkSha256": "70ea86a69a00775d13810ae60d7f69fa449a7c6b3bf6269c9bad93bcb765af85",
   "apkSize": 5163519,
   "force": false,
   "notes": "手机进入即竖屏，视频按比例自动横竖切换",
