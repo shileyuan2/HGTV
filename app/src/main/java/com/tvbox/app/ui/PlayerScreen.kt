@@ -722,6 +722,29 @@ fun PlayerScreen(
                             true
                         }
                     }
+                    AndroidKeyEvent.KEYCODE_DPAD_UP -> {
+                        if (controlsVisible) false else {
+                            if (event.type == KeyEventType.KeyUp) {
+                                val positionMs = player.currentPosition.coerceAtLeast(0L)
+                                saveCurrentProgress(positionMs, player.duration.takeIf { it > 0L } ?: 0L)
+                                val decision = actions.switchToNextPlayableSource(
+                                    blockedSourceIndexes = emptySet(),
+                                    positionMs = positionMs,
+                                    playWhenReady = player.playWhenReady,
+                                    issueType = null,
+                                    autoTriggered = false,
+                                )
+                                playbackIssue = null
+                                playbackNotice = if (decision.switched) {
+                                    decision.nextSourceName?.takeIf { it.isNotBlank() }?.let { "已切换到 $it" }
+                                        ?: "已切换到下一条线路"
+                                } else {
+                                    "当前没有其他可切换的线路"
+                                }
+                            }
+                            true
+                        }
+                    }
                     AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
                         if (controlsVisible) false else {
                             if (event.type == KeyEventType.KeyUp) { controlsVisible = true; controlsInteraction++ }

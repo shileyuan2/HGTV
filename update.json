@@ -5,7 +5,7 @@
   "apkSha256": "e02f048251d9f6592f75b2a21a6e1de37d39bb15bd51d47e9b306e01051580cc",
   "apkSize": 5147131,
   "force": false,
-  "notes": "播放请求带浏览器UA与Referer，分片失败自动重试4次",
+  "notes": "播放中上键一键换源；切片请求带浏览器UA与Referer、多次重试",
   "changelog": [
     "设置页新增「从文件导入接口」，U 盘放 txt 即可批量导入",
     "扫码弹窗补充排查提示（同 Wi-Fi、AP 隔离）"
