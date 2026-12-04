@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -74,6 +76,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.Dp
 import com.tvbox.app.domain.Category
 import com.tvbox.app.domain.AiProviders
@@ -831,20 +834,42 @@ private fun AppUpdateDialog(
     val update = state.availableUpdate ?: return
     if (!state.updateDialogVisible) return
     val downloadedApkPath = state.updateDownloadedApkPath
-    AlertDialog(
-        onDismissRequest = actions::dismissUpdateDialog,
-        title = {
-            Text("发现新版本 ${update.versionName}")
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val actionEnabled = !state.updateDownloading && !state.updateExporting
+    val confirmLabel = when {
+        state.updateDownloading -> "下载中"
+        downloadedApkPath != null && state.updateAwaitingInstallPermission -> "授权并安装"
+        downloadedApkPath != null && state.updateError != null -> "重试安装"
+        downloadedApkPath != null -> "安装更新"
+        state.updateError != null -> "重新下载"
+        else -> "立即更新"
+    }
+    val dismissDialog = {
+        if (!state.updateDownloading) actions.dismissUpdateDialog()
+    }
+    // 电视端不用 Material 默认按钮：焦点环太淡，遥控器根本看不出来当前选中哪个。
+    Dialog(onDismissRequest = dismissDialog) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+            modifier = Modifier.widthIn(max = 620.dp),
+        ) {
+            Column(
+                Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 Text(
-                    text = "当前版本可更新到 ${update.versionName}，请选择是否现在更新。",
+                    "发现新版本 ${update.versionName}",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "当前版本可更新到 ${update.versionName}，请选择是否现在更新。",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (update.changelog.isNotEmpty()) {
                     Text(
-                        text = update.changelog.joinToString(separator = "\n") { "- $it" },
+                        update.changelog.joinToString(separator = "\n") { "- $it" },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -854,67 +879,91 @@ private fun AppUpdateDialog(
                     if (progress == null) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     } else {
-                        LinearProgressIndicator(
-                            progress = { progress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
                         Text("下载进度 $progress%")
                     }
                 }
                 if (downloadedApkPath != null) {
                     Text(
-                        text = "安装包已下载完成，可直接安装或保存后手动安装。",
+                        "安装包已下载完成，可直接安装或保存后手动安装。",
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    TextButton(onClick = { onSaveUpdateApk(downloadedApkPath) }, enabled = !state.updateExporting) {
-                        Text(if (state.updateExporting) "正在保存…" else "保存安装包")
-                    }
+                    UpdateDialogButton(
+                        text = if (state.updateExporting) "正在保存…" else "保存安装包",
+                        primary = false,
+                        enabled = !state.updateExporting && !state.updateDownloading,
+                        fillWidth = false,
+                    ) { onSaveUpdateApk(downloadedApkPath) }
                     state.updateExportMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
                 if (state.updateError != null) {
-                    Text(
-                        text = state.updateError,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    Text(state.updateError, color = MaterialTheme.colorScheme.error)
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !state.updateDownloading && !state.updateExporting,
-                onClick = {
-                    if (downloadedApkPath != null) {
-                        onInstallUpdate(downloadedApkPath)
-                    } else {
-                        onStartUpdateDownload()
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (!update.force) {
+                        UpdateDialogButton(
+                            text = "稍后再说",
+                            primary = false,
+                            enabled = !state.updateDownloading,
+                            modifier = Modifier.weight(1f),
+                        ) { dismissDialog() }
                     }
-                },
-            ) {
-                Text(
-                    when {
-                        state.updateDownloading -> "下载中"
-                        downloadedApkPath != null && state.updateAwaitingInstallPermission -> "授权并安装"
-                        downloadedApkPath != null && state.updateError != null -> "重试安装"
-                        downloadedApkPath != null -> "安装更新"
-                        state.updateError != null -> "重新下载"
-                        else -> "立即更新"
-                    },
-                )
-            }
-        },
-        dismissButton = if (!update.force) {
-            {
-                TextButton(
-                    enabled = !state.updateDownloading,
-                    onClick = actions::dismissUpdateDialog,
-                ) {
-                    Text("稍后再说")
+                    UpdateDialogButton(
+                        text = confirmLabel,
+                        primary = true,
+                        enabled = actionEnabled,
+                        requestFocus = true,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (downloadedApkPath != null) onInstallUpdate(downloadedApkPath) else onStartUpdateDownload()
+                    }
                 }
             }
-        } else {
-            null
-        },
-    )
+        }
+    }
+}
+
+/** 大焦点框按钮：选中时描白边 + 主题色底 + 文字加粗，电视上远看也分得清。 */
+@Composable
+private fun UpdateDialogButton(
+    text: String,
+    primary: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = true,
+    requestFocus: Boolean = false,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val accent = TvColors.Accent
+    val idle = if (primary) accent.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant
+    val shape = RoundedCornerShape(12.dp)
+    LaunchedEffect(Unit) {
+        if (requestFocus) runCatching { focusRequester.requestFocus() }
+    }
+    Box(
+        (if (fillWidth) modifier.fillMaxWidth() else modifier)
+            .heightIn(min = 56.dp)
+            .clip(shape)
+            .background(if (focused) accent else idle)
+            .border(3.dp, if (focused) Color.White else Color.Transparent, shape)
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 22.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (focused) Color.White else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (focused || primary) FontWeight.Bold else FontWeight.Normal,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
