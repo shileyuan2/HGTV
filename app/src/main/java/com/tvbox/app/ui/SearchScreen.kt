@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -193,23 +194,27 @@ fun SearchScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                     }
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = TvLayout.PosterGridMinWidth),
-                        state = grid,
-                        contentPadding = PaddingValues(bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(22.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(state.searchResults, key = { "${it.apiLineId}-${it.id}" }) { movie ->
-                            MoviePosterCard(
-                                movie = movie,
-                                onClick = {
-                                    returnFocus.mark("${movie.apiLineId}:${movie.id}", state.searchResults.indexOf(movie))
-                                    actions.openDetail(movie.id, movie.apiLineId)
-                                },
-                                modifier = returnFocus.modifier("${movie.apiLineId}:${movie.id}", state.searchResults.indexOf(movie)),
-                            )
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        // 手机竖屏一行固定两张，别让一张海报占满整行。
+                        val narrow = maxWidth < 480.dp
+                        LazyVerticalGrid(
+                            columns = if (narrow) GridCells.Fixed(2) else GridCells.Adaptive(minSize = TvLayout.PosterGridMinWidth),
+                            state = grid,
+                            contentPadding = PaddingValues(bottom = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (narrow) 10.dp else 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (narrow) 14.dp else 22.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(state.searchResults, key = { "${it.apiLineId}-${it.id}" }) { movie ->
+                                MoviePosterCard(
+                                    movie = movie,
+                                    onClick = {
+                                        returnFocus.mark("${movie.apiLineId}:${movie.id}", state.searchResults.indexOf(movie))
+                                        actions.openDetail(movie.id, movie.apiLineId)
+                                    },
+                                    modifier = returnFocus.modifier("${movie.apiLineId}:${movie.id}", state.searchResults.indexOf(movie)),
+                                )
+                            }
                         }
                     }
                 }
