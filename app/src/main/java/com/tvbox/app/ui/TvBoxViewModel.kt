@@ -99,6 +99,7 @@ data class TvBoxUiState(
     val apiLines: List<ApiLine> = emptyList(),
     val selectedApiLineId: String = "",
     val homeSourcePicker: HomeSourcePickerState? = null,
+    val customSourceManagerVisible: Boolean = false,
     val categories: List<Category> = emptyList(),
     val homeFeedMode: HomeFeedMode = HomeFeedMode.DoubanHot,
     val selectedParentCategoryId: Int? = null,
@@ -386,6 +387,53 @@ class TvBoxViewModel(
 
     fun selectApiLine(apiLineId: String) {
         updateHomeApiLine(apiLineId)
+    }
+
+    fun openCustomSourceManager() {
+        _state.update { it.copy(customSourceManagerVisible = true) }
+    }
+
+    fun closeCustomSourceManager() {
+        _state.update { it.copy(customSourceManagerVisible = false) }
+    }
+
+    /** 删除一条扫码/文件加进来的自定义视频源，删掉首页与搜索都不再出现。 */
+    fun removeCustomVideoApiLine(id: String) {
+        val current = _state.value
+        val remaining = current.appSettings.customVideoApiLines.filterNot { it.id == id }
+        if (remaining.size == current.appSettings.customVideoApiLines.size) return
+        val settings = current.appSettings.copy(
+            customVideoApiLines = remaining,
+            homeApiLineId = if (current.appSettings.homeApiLineId == id) "" else current.appSettings.homeApiLineId,
+        )
+        saveSettings(settings)
+        repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
+        applyDisabledApiLines(settings)
+        val visible = repository.apiLines.filterBySourceSwitches(settings)
+        val nextSelected = current.selectedApiLineId.takeIf { lineId -> visible.any { it.id == lineId } }
+            ?: visible.firstOrNull()?.id.orEmpty()
+        val nextHome = settings.homeApiLineId.takeIf { lineId -> visible.any { it.id == lineId } }
+            ?: nextSelected
+        val finalSettings = settings.copy(homeApiLineId = nextHome)
+        saveSettings(finalSettings)
+        _state.update {
+            it.copy(
+                appSettings = finalSettings,
+                apiLines = visible,
+                selectedApiLineId = nextSelected,
+                selectedParentCategoryId = null,
+                selectedCategoryId = null,
+                categories = emptyList(),
+                movies = emptyList(),
+                doubanHotMovies = emptyList(),
+                page = 1,
+                pageCount = 1,
+                total = 0,
+                homeError = null,
+                videoApiConfigSavedMessage = "已删除 1 个视频源，剩 ${remaining.size} 个",
+            )
+        }
+        refreshHome()
     }
 
     fun openHomeSourcePicker() {
@@ -1604,7 +1652,9 @@ class TvBoxViewModel(
                 true
             }
             TvScreen.Settings -> {
-                if (current.tvSourceEditor != null) backTvSourceEditor()
+                if (current.customSourceManagerVisible) {
+                    _state.update { it.copy(customSourceManagerVisible = false) }
+                } else if (current.tvSourceEditor != null) backTvSourceEditor()
                 else _state.update { it.copy(screen = current.settingsReturnScreen, settingsReturnScreen = TvScreen.Home) }
                 true
             }

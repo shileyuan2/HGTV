@@ -27,7 +27,7 @@ class GateActivity : ComponentActivity() {
         hideSystemBars()
         setContent {
             TVBoxTheme {
-                GateScreen()
+                GateScreen(onCleanupFinished = { finishToDesktop() })
             }
         }
     }
@@ -65,6 +65,14 @@ class GateActivity : ComponentActivity() {
         return if (keyCode in SECRET_SEQUENCE || keyCode == KeyEvent.KEYCODE_BACK ||
             keyCode == KeyEvent.KEYCODE_HOME
         ) true else super.onKeyUp(keyCode, event)
+    }
+
+    /** 清理进度走完，视作清理结束，自动退出回桌面。 */
+    private fun finishToDesktop() {
+        if (isFinishing) return
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
     }
 
     /** 伪装页按桌面键，直接回到电视自己的桌面。 */

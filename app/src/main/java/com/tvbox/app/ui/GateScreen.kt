@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
  * 全程没有可聚焦控件，遥控器按什么都不响应，真实入口只认方向键口令。
  */
 @Composable
-internal fun GateScreen() {
+internal fun GateScreen(onCleanupFinished: () -> Unit = {}) {
     var progress by remember { mutableStateOf(Random.nextDouble(0.32, 0.40)) }
     var finished by remember { mutableStateOf(false) }
     var timeText by remember { mutableStateOf(currentTime()) }
@@ -48,18 +48,17 @@ internal fun GateScreen() {
     LaunchedEffect(Unit) {
         while (true) {
             delay(1_200)
-            if (!finished) {
-                progress += Random.nextDouble(0.02, 0.045)
-                if (progress >= 0.98) {
-                    progress = 1.0
-                    finished = true
-                }
-            } else {
-                delay(1_800)
-                progress = Random.nextDouble(0.32, 0.40)
-                finished = false
-            }
             timeText = currentTime()
+            if (finished) continue
+            progress += Random.nextDouble(0.02, 0.045)
+            if (progress >= 1.0) {
+                progress = 1.0
+                finished = true
+                // 圈走到底＝清理完成，让用户看到“已释放”再自动退出软件。
+                delay(2_500)
+                onCleanupFinished()
+                break
+            }
         }
     }
 

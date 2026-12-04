@@ -5,6 +5,7 @@ import com.tvbox.app.domain.Category
 import com.tvbox.app.domain.Movie
 import com.tvbox.app.domain.PagedMovies
 import com.tvbox.app.domain.cleanHtml
+import com.tvbox.app.domain.isAdTitle
 import com.tvbox.app.domain.isBlockedContent
 import com.tvbox.app.domain.parsePlaySources
 import kotlinx.serialization.SerialName
@@ -32,7 +33,8 @@ data class MacCmsResponse(
             categories.forEach { category ->
                 if (
                     category.typeId > 0 &&
-                    (isBlockedContent(cleanHtml(category.typeName)) || category.typePid in blockedCategoryIds)
+                    (isBlockedContent(cleanHtml(category.typeName)) || isAdTitle(cleanHtml(category.typeName)) ||
+                        category.typePid in blockedCategoryIds)
                 ) {
                     addedBlockedCategory = blockedCategoryIds.add(category.typeId) || addedBlockedCategory
                 }
@@ -111,6 +113,7 @@ data class VodDto(
 ) {
     fun toDomainOrNull(apiLine: ApiLine): Movie? {
         if (vodId <= 0 || vodName.isBlank()) return null
+        if (isAdTitle(cleanHtml(vodName), cleanHtml(typeName), cleanHtml(vodRemarks))) return null
         if (
             isBlockedContent(
                 vodName,

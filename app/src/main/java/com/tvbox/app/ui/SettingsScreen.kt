@@ -82,6 +82,11 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
         )
     }
 
+    if (state.customSourceManagerVisible) {
+        CustomVideoSourceManager(state, actions)
+        return
+    }
+
     state.tvSourceEditor?.let { editorState ->
         TvSourceManager(editorState, settings.tvSources.customSources, actions)
         return
@@ -145,9 +150,10 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                         )
                         SettingsDivider()
                         SettingsRow(
-                            "自定义源数量",
-                            "${settings.customVideoApiLines.size} 个",
-                            onClick = {},
+                            "管理自定义视频源",
+                            "${settings.customVideoApiLines.size} 个 · 可逐条删除",
+                            enabled = state.appSettingsLoaded,
+                            onClick = actions::openCustomSourceManager,
                         )
                         SettingsDivider()
                         SettingsRow(
