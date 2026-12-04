@@ -10,7 +10,10 @@ import androidx.activity.compose.setContent
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import android.content.pm.ActivityInfo
+import com.tvbox.app.domain.DeviceMode
 import com.tvbox.app.ui.GateScreen
+import com.tvbox.app.ui.detectDeviceMode
 import com.tvbox.app.ui.theme.TVBoxTheme
 
 /**
@@ -23,6 +26,9 @@ class GateActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 手机竖屏进入伪装页，电视照旧横屏；两套规则分开。
+        val mobile = detectDeviceMode() == DeviceMode.Mobile
+        if (mobile) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemBars()
         setContent {

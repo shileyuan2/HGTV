@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +70,8 @@ internal fun GateScreen(
         }
     }
 
+    // 手机竖屏时收窄留白和圆环，电视保持原样。
+    val narrow = LocalConfiguration.current.screenWidthDp < 480
     var swipeX by remember { mutableStateOf(0f) }
     var swipeY by remember { mutableStateOf(0f) }
     // 手机没有方向键：手指往哪个方向划，就当成按了一次对应的方向键。
@@ -102,22 +105,30 @@ internal fun GateScreen(
     ) {
         Text(
             "存储管理",
-            Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 38.dp),
+            Modifier.align(Alignment.TopStart).padding(
+                start = if (narrow) 22.dp else 56.dp,
+                top = if (narrow) 26.dp else 38.dp,
+            ),
             color = GateTextPrimary,
             fontSize = 20.sp,
         )
         Text(
             timeText,
-            Modifier.align(Alignment.TopEnd).padding(end = 56.dp, top = 42.dp),
+            Modifier.align(Alignment.TopEnd).padding(
+                end = if (narrow) 22.dp else 56.dp,
+                top = if (narrow) 30.dp else 42.dp,
+            ),
             color = GateTextTertiary,
             fontSize = 14.sp,
         )
 
         Column(
-            Modifier.align(Alignment.Center).width(520.dp),
+            Modifier.align(Alignment.Center)
+                .fillMaxWidth(if (narrow) 0.84f else 1f)
+                .widthIn(max = 520.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            StorageRing(progress = progress, finished = finished)
+            StorageRing(progress = progress, finished = finished, compact = narrow)
             Spacer(Modifier.height(22.dp))
             Text(
                 if (finished) "清理完成，系统状态良好" else "正在清理系统垃圾…",
@@ -135,8 +146,8 @@ internal fun GateScreen(
 }
 
 @Composable
-private fun StorageRing(progress: Double, finished: Boolean) {
-    Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
+private fun StorageRing(progress: Double, finished: Boolean, compact: Boolean = false) {
+    Box(Modifier.size(if (compact) 168.dp else 220.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 3.dp.toPx()
             val inset = stroke / 2
@@ -164,7 +175,7 @@ private fun StorageRing(progress: Double, finished: Boolean) {
             Text(
                 String.format(Locale.CHINA, "%.2f", progress * 2.0),
                 color = GateTextPrimary,
-                fontSize = 44.sp,
+                fontSize = if (compact) 34.sp else 44.sp,
                 fontWeight = FontWeight.Light,
             )
             Spacer(Modifier.height(4.dp))
