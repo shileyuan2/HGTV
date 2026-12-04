@@ -357,9 +357,9 @@ class ConfluxEngine(private val context: Context) {
         warn: function () { ConfluxHost.log('warn', toText(arguments)); },
         error: function () { ConfluxHost.log('error', toText(arguments)); }
       },
-      html: {
-        load: function () { throw new Error('html.load 暂不支持'); }
-      }
+      // 故意不提供 ctx.html.load：黑桃、磁力熊这些包只有在“没有原生解析器”时才走内置解析，
+      // 给个抛错的假实现反而会让它们直接失败。
+      html: {}
     };
   };
   window.__cfDescribe = function () {

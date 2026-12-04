@@ -45,7 +45,12 @@ private suspend fun <T> tryHomeSource(timeoutMs: Long, request: suspend () -> T)
 
 enum class HomeSourceProbeStatus { Available, Timeout, Failed, Empty }
 
-data class HomeSourceProbe(val apiLineId: String, val status: HomeSourceProbeStatus, val elapsedMs: Long? = null)
+data class HomeSourceProbe(
+    val apiLineId: String,
+    val status: HomeSourceProbeStatus,
+    val elapsedMs: Long? = null,
+    val detail: String? = null,
+)
 
 internal fun MovieRepository.probeHomeSources(
     lines: List<ApiLine>,
@@ -77,12 +82,12 @@ private suspend fun MovieRepository.probeLine(
         withTimeoutOrNull(timeoutMs) { probeHomeCatalog(line.id) }
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (_: Exception) {
-        return HomeSourceProbe(line.id, HomeSourceProbeStatus.Failed)
+    } catch (error: Exception) {
+        return HomeSourceProbe(line.id, HomeSourceProbeStatus.Failed, detail = error.message?.take(120))
     }
     return when {
-        page == null -> HomeSourceProbe(line.id, HomeSourceProbeStatus.Timeout)
-        page.movies.isEmpty() -> HomeSourceProbe(line.id, HomeSourceProbeStatus.Empty)
+        page == null -> HomeSourceProbe(line.id, HomeSourceProbeStatus.Timeout, detail = "超过 ${timeoutMs / 1000} 秒没有结果")
+        page.movies.isEmpty() -> HomeSourceProbe(line.id, HomeSourceProbeStatus.Empty, detail = "接口通了但没有影片")
         else -> HomeSourceProbe(
             line.id, HomeSourceProbeStatus.Available,
             (monotonicMillis() - started).coerceAtLeast(0),

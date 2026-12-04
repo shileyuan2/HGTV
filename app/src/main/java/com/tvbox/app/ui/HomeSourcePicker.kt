@@ -183,8 +183,8 @@ private fun HomeSourceRow(
     val shape = RoundedCornerShape(9.dp)
     val status = when (probe?.status) {
         HomeSourceProbeStatus.Available -> "${probe.elapsedMs} ms"
-        HomeSourceProbeStatus.Timeout -> "超时"
-        HomeSourceProbeStatus.Failed -> "请求失败"
+        HomeSourceProbeStatus.Timeout -> probe.detail?.let { "超时（$it）" } ?: "超时"
+        HomeSourceProbeStatus.Failed -> probe.detail?.let { "失败：$it" } ?: "请求失败"
         HomeSourceProbeStatus.Empty -> "无可用内容"
         null -> if (testing) "等待测试" else ""
     }
