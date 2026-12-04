@@ -585,19 +585,26 @@ fun PlayerScreen(
             ViewConfiguration.getLongPressTimeout().toLong(),
         )
     }
-    // 手机上点一下画面＝暂停/继续，同时把控制栏带出来，返回键就露出来了。
+    // 手机：点一下画面＝暂停/继续，并把控制栏带出来（返回键露出来）。
+    // 电视端没有触摸输入，仍按原来的“点/键唤出控制栏”逻辑，互不影响。
     val showPlaybackStatusByTap = {
-        if (player.playWhenReady) {
-            bufferMonitor.onPaused()
-            session.pause(player)
-            seekGesturePrompt = "暂停"
+        if (isTelevision) {
+            controlsVisible = !controlsVisible
+            controlsInteraction++
         } else {
-            session.play(player)
-            seekGesturePrompt = "播放"
+            // 手机：点一下＝暂停/继续，同时把控制栏（含返回键）带出来。
+            if (player.playWhenReady) {
+                bufferMonitor.onPaused()
+                session.pause(player)
+                seekGesturePrompt = "暂停"
+            } else {
+                session.play(player)
+                seekGesturePrompt = "播放"
+            }
+            seekGesturePromptNonce++
+            controlsVisible = true
+            controlsInteraction++
         }
-        seekGesturePromptNonce++
-        controlsVisible = true
-        controlsInteraction++
     }
     val togglePlaybackByGesture = {
         cancelLongPressSpeed()
@@ -999,6 +1006,7 @@ fun PlayerScreen(
                 onCycleSpeed = { cyclePlaybackSpeed(); controlsInteraction++ },
                 onVideoScale = { mode -> actions.updateVideoScaleMode(mode); controlsInteraction++ },
                 onClose = { actions.goBack() },
+                showClose = !isTelevision,
                 onSeek = { position ->
                     bufferMonitor.onSeekStarted(System.currentTimeMillis())
                     player.seekTo(position)

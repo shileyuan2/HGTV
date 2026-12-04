@@ -53,6 +53,7 @@ internal fun PlayerControls(
     onCycleSpeed: () -> Unit,
     onVideoScale: (VideoScaleMode) -> Unit,
     onClose: () -> Unit,
+    showClose: Boolean = false,
     onSeek: (Long) -> Unit,
     onInteraction: () -> Unit,
     onScrubbing: (Boolean) -> Unit,
@@ -140,7 +141,7 @@ internal fun PlayerControls(
                     modifier = Modifier.fillMaxWidth().then(if (compact) Modifier.horizontalScroll(buttonScroll) else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ControlButton("返回", onClose, barFocus)
+                    if (showClose) ControlButton("返回", onClose, barFocus)
                     ControlButton(if (playing) "暂停" else "播放", onToggle,
                         Modifier.focusRequester(playFocus).then(barFocus), primary = true)
                     ControlButton(
