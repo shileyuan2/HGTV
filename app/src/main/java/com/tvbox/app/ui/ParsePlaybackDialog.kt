@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.tvbox.app.ui.theme.TvColors
 
 /**
  * 解析播放：粘贴视频站播放页 → 选一条解析接口 → 换出直链直接播放。
