@@ -45,8 +45,8 @@ android {
         applicationId = "com.hgtv.tv"
         minSdk = 28
         targetSdk = 36
-        versionCode = 46
-        versionName = "1.0.45"
+        versionCode = 47
+        versionName = "1.0.46"
         buildConfigField("String", "PLATFORM_LIVE_SERVICE_URL", platformLiveServiceUrl.toBuildConfigString())
     }
 

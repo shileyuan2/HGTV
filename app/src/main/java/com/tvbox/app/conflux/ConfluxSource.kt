@@ -57,6 +57,38 @@ class ConfluxSource(
     private val categoryCache = ConcurrentHashMap<String, Pair<Long, List<Category>>>()
     private val listRefCache = ConcurrentHashMap<String, Pair<String, String>>()
 
+    /** 每个列表上下文已拿到的分页游标：key -> (页码 -> 该页要传的 page 参数)。 */
+    private val pageTokens = ConcurrentHashMap<String, MutableMap<Int, JsonElement>>()
+
+    private fun pageKey(apiLineId: String, tab: String?, keyword: String): String =
+        "$apiLineId|${tab.orEmpty()}|$keyword"
+
+    /**
+     * 脚本返回的 next 就是下一页的 page 参数，必须原样传回去（抖音直播这类是带 seen 的游标）。
+     * 只有黄果这种把 next 简化成 {page:2} 的包，才补一个 type:"page"，否则它读不出页码。
+     */
+    private fun normalizePageToken(next: JsonElement): JsonElement {
+        val obj = next.jsonObjectOrNull() ?: return next
+        if (obj.containsKey("type")) return next
+        val pageValue = (obj["page"] as? JsonPrimitive)?.intOrNull ?: return next
+        return buildJsonObject {
+            obj.forEach { (k, v) -> put(k, v) }
+            put("type", "page")
+            put("page", pageValue)
+        }
+    }
+
+    private fun tokenFor(key: String, page: Int): JsonElement? = pageTokens[key]?.get(page)
+
+    private fun storeNextToken(key: String, page: Int, next: JsonElement?) {
+        val map = pageTokens.getOrPut(key) { ConcurrentHashMap() }
+        if (next != null && next !is kotlinx.serialization.json.JsonNull && next.toString() != "null") {
+            map[page + 1] = normalizePageToken(next)
+        } else {
+            map.keys.filter { it > page }.forEach { map.remove(it) }
+        }
+    }
+
     /**
      * 列表/分类必须用包自己声明的 ref，写死别的值脚本会直接 return {items:[]}。
      * 老版本装上的包没有这个字段，就现场解析一次补上。
@@ -70,8 +102,22 @@ class ConfluxSource(
             ?.filter { it.str("type") == "widget" }
             .orEmpty()
         fun refOf(obj: JsonObject?): JsonObject? = obj?.get("ref")?.jsonObjectOrNull()
-        val chosen = widgets.firstOrNull { it.str("headerIntent") == "list" && refOf(it)?.str("id") != null }
-            ?: widgets.firstOrNull { refOf(it)?.str("id") != null }
+        // 榜单/搜索这类入口只出一页，不能当首页；优先挑 browse/newest/all 这种能翻页的主入口。
+        fun scoreOf(widget: JsonObject): Int {
+            val id = refOf(widget)?.str("id")?.lowercase().orEmpty()
+            if (id.isEmpty()) return Int.MIN_VALUE
+            var score = 0
+            if (widget.str("headerIntent") == "list") score += 3
+            when {
+                id.contains("search") -> score -= 20
+                id.contains("rank") || id.contains("hot") || id.contains("top") || id.contains("榜单") -> score -= 10
+                id.contains("cat:") || id.contains("category") -> score -= 5
+                id.contains("featured") || id.contains("topic") || id.contains("library") -> score -= 3
+            }
+            if (listOf("browse", "newest", "latest", "all", "list").any { id.contains(it) }) score += 5
+            return score
+        }
+        val chosen = widgets.maxByOrNull { scoreOf(it) }
         val ref = refOf(chosen)
         val pair = (ref?.str("source") ?: "custom") to (ref?.str("id") ?: "hgtv-home")
         listRefCache[pkg.id] = pair
@@ -133,9 +179,21 @@ class ConfluxSource(
         val requestedPage = page.coerceAtLeast(1)
         val normalizedKeyword = keyword?.trim().orEmpty()
 
-        val pageElement: JsonElement? = if (requestedPage > 1) {
-            buildJsonObject { put("type", "page"); put("page", requestedPage) }
-        } else null
+        val tabForPage = typeId?.let { tabRawIds[it] ?: categories.firstOrNull { c -> c.id == it }?.name }
+        val key = pageKey(apiLineId, tabForPage, normalizedKeyword.lowercase())
+        val pageElement: JsonElement? = if (requestedPage == 1) null else tokenFor(key, requestedPage)
+        if (requestedPage == 1) pageTokens[key]?.clear()
+        if (requestedPage > 1 && pageElement == null) {
+            // 上一页没给 next，说明到底了，不要拿伪造页码去请求。
+            return PagedMovies(
+                page = requestedPage,
+                pageCount = requestedPage,
+                total = 0,
+                apiLine = line,
+                categories = categories,
+                movies = emptyList(),
+            )
+        }
 
         if (normalizedKeyword.isNotEmpty()) {
             val searchExt = pkg.extensions.firstOrNull { it.type == "search" }
@@ -146,12 +204,13 @@ class ConfluxSource(
                 pageElement?.let { put("page", it) }
             }
             val value = engine.invoke(pkg.id, script, searchExt.index, "search", input)
-            return toPagedMovies(line, pkg, value, requestedPage, categories, requestedPage > 1)
+            storeNextToken(key, requestedPage, value?.jsonObjectOrNull()?.get("next"))
+            return toPagedMovies(line, pkg, value, requestedPage, categories, tokenFor(key, requestedPage + 1) != null)
         }
 
         val listExt = pkg.extensions.firstOrNull { it.type == "list" }
             ?: throw IllegalStateException("这个扩展没有列表能力")
-        val tabId = typeId?.let { tabRawIds[it] ?: categories.firstOrNull { c -> c.id == it }?.name }
+        val tabId = tabForPage
         val input = buildJsonObject {
             put("ref", homeRef(pkg, script))
             put("params", JsonObject(emptyMap()))
@@ -159,7 +218,8 @@ class ConfluxSource(
             pageElement?.let { put("page", it) }
         }
         val value = engine.invoke(pkg.id, script, listExt.index, "load", input)
-        return toPagedMovies(line, pkg, value, requestedPage, categories, requestedPage > 1)
+        storeNextToken(key, requestedPage, value?.jsonObjectOrNull()?.get("next"))
+        return toPagedMovies(line, pkg, value, requestedPage, categories, tokenFor(key, requestedPage + 1) != null)
     }
 
     suspend fun detail(apiLineId: String, movieId: Int): Movie? {
@@ -207,7 +267,7 @@ class ConfluxSource(
         value: JsonElement?,
         page: Int,
         categories: List<Category>,
-        hasPrevious: Boolean,
+        hasNext: Boolean,
     ): PagedMovies {
         val obj = value?.jsonObjectOrNull()
         val items = obj?.get("items")?.jsonArrayOrNull().orEmpty()
@@ -215,13 +275,11 @@ class ConfluxSource(
             val item = element.jsonObjectOrNull() ?: return@mapNotNull null
             item.toMovie(pkg, line.id, item["ref"]?.jsonObjectOrNull(), null)
         }
-        val next = obj?.get("next")
-        val hasNext = next != null && next.toString() != "null"
         val pageCount = if (hasNext) page + 1 else page
         return PagedMovies(
             page = page,
             pageCount = pageCount.coerceAtLeast(1),
-            total = if (hasNext) 0 else (page - 1) * 24 + movies.size,
+            total = if (hasNext) 0 else movies.size * page,
             apiLine = line,
             categories = categories,
             movies = movies,
