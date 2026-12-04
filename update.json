@@ -1,11 +1,11 @@
 {
-  "versionCode": 18,
-  "versionName": "1.0.17",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.17/apk/hgtv.apk",
+  "versionCode": 19,
+  "versionName": "1.0.18",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.18/apk/hgtv.apk",
   "apkSha256": "7a528b3ce51b1817eb51ef7bc51fde6b11ba56ae1875da36e5cc3804a0dd172e",
   "apkSize": 5147131,
   "force": false,
-  "notes": "自定义源支持一键全部删除",
+  "notes": "导入自定义源自动去重（忽略 http/https、大小写、结尾斜杠）",
   "changelog": [
     "设置页新增「从文件导入接口」，U 盘放 txt 即可批量导入",
     "扫码弹窗补充排查提示（同 Wi-Fi、AP 隔离）"
