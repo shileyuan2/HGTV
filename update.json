@@ -2,7 +2,7 @@
   "versionCode": 19,
   "versionName": "1.0.18",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.18/apk/hgtv.apk",
-  "apkSha256": "7a528b3ce51b1817eb51ef7bc51fde6b11ba56ae1875da36e5cc3804a0dd172e",
+  "apkSha256": "bc4d0320f9d54c315922f637288853d43e90ce5cb3057d111d4e2c04d01ed4b9",
   "apkSize": 5147131,
   "force": false,
   "notes": "导入自定义源自动去重（忽略 http/https、大小写、结尾斜杠）",
