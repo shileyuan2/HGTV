@@ -92,9 +92,17 @@ class ConfluxSource(
      * 列表/分类必须用包自己声明的 ref，写死别的值脚本会直接 return {items:[]}。
      * 老版本装上的包没有这个字段，就现场解析一次补上。
      */
+    /** 榜单/搜索/分类这类入口只出固定一页，不能当首页主列表。 */
+    private fun isMainEntryId(id: String?): Boolean {
+        val lower = id?.lowercase().orEmpty()
+        if (lower.isEmpty()) return false
+        return listOf("rank", "hot", "top", "search", "榜单").none { lower.contains(it) }
+    }
+
     private suspend fun listRefFor(pkg: ConfluxPackage, script: String): Pair<String, String> {
-        pkg.listRefId?.let { return pkg.listRefSource to it }
-        listRefCache[pkg.id]?.let { return it }
+        // 1.0.45 及更早装上的包把「榜单」ref 存进了清单，这里必须重新算，否则一直只有 20 条。
+        pkg.listRefId?.takeIf { isMainEntryId(it) }?.let { return pkg.listRefSource to it }
+        listRefCache[pkg.id]?.takeIf { isMainEntryId(it.second) }?.let { return it }
         val widgets = engine.describe(script)
             ?.get("extensions")?.jsonArrayOrNull()
             ?.mapNotNull { it.jsonObjectOrNull() }
@@ -118,6 +126,9 @@ class ConfluxSource(
         }
         val chosen = widgets.maxByOrNull { scoreOf(it) }
         val ref = refOf(chosen)
+        if (ref == null) {
+            pkg.listRefId?.let { return pkg.listRefSource to it }
+        }
         val pair = (ref?.str("source") ?: "custom") to (ref?.str("id") ?: "hgtv-home")
         listRefCache[pkg.id] = pair
         return pair
