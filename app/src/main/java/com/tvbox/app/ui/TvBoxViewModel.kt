@@ -15,8 +15,11 @@ import com.tvbox.app.data.MovieRepository
 import com.tvbox.app.data.VideoSourceCatalogRepository
 import com.tvbox.app.data.MovieDetailUpdate
 import com.tvbox.app.data.PlaybackHealthRepository
+import com.tvbox.app.data.DefaultParseApiRepositoryPlaceholder
+import com.tvbox.app.data.ParseApiRepository
 import com.tvbox.app.data.PhoneFormServer
 import com.tvbox.app.data.PhoneFormSubmission
+import com.tvbox.app.data.VideoParser
 import com.tvbox.app.data.normalizeTvSubscriptionUrl
 import com.tvbox.app.data.tvSourcePhoneForm
 import com.tvbox.app.data.videoApiConfigServer
@@ -37,6 +40,10 @@ import com.tvbox.app.domain.CustomTvSource
 import com.tvbox.app.domain.DoubanHotItem
 import com.tvbox.app.domain.LiveChannel
 import com.tvbox.app.domain.Movie
+import com.tvbox.app.domain.ParseApi
+import com.tvbox.app.domain.PlayEpisode
+import com.tvbox.app.domain.PlaySource
+import com.tvbox.app.domain.normalizeParseEndpoint
 import com.tvbox.app.domain.PlaybackAgent
 import com.tvbox.app.domain.PlaybackAgentDecision
 import com.tvbox.app.domain.PlaybackHealthSnapshot
@@ -164,6 +171,12 @@ data class TvBoxUiState(
     val videoApiConfigServerError: String? = null,
     val videoApiConfigSavedMessage: String? = null,
     val videoApiImportRequested: Boolean = false,
+    val parseDialogVisible: Boolean = false,
+    val parseApis: List<ParseApi> = emptyList(),
+    val parseApiSelectedId: String = "",
+    val parseResolving: Boolean = false,
+    val parseError: String? = null,
+    val parseMessage: String? = null,
     val appSettingsLoaded: Boolean = false,
     val playbackHealth: PlaybackHealthSnapshot = PlaybackHealthSnapshot(),
 ) {
@@ -191,6 +204,7 @@ class TvBoxViewModel(
     private val appSettingsRepository: AppSettingsRepository = DefaultAppSettingsRepositoryPlaceholder(),
     private val videoSourceCatalogRepository: VideoSourceCatalogRepository? = null,
     private val playbackHealthRepository: PlaybackHealthRepository = DefaultPlaybackHealthRepositoryPlaceholder(),
+    private val parseApiRepository: ParseApiRepository = DefaultParseApiRepositoryPlaceholder(),
     private val historyRepository: HistoryRepository,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
@@ -395,6 +409,141 @@ class TvBoxViewModel(
 
     fun closeCustomSourceManager() {
         _state.update { it.copy(customSourceManagerVisible = false) }
+    }
+
+    fun openParseDialog() {
+        _state.update { it.copy(parseDialogVisible = true, parseError = null, parseMessage = null) }
+        refreshParseApis()
+    }
+
+    fun refreshParseApis() {
+        viewModelScope.launch {
+            val apis = runCatching { parseApiRepository.list() }.getOrDefault(emptyList())
+            _state.update { state ->
+                val selected = state.parseApiSelectedId.takeIf { id -> apis.any { it.id == id } }
+                    ?: apis.firstOrNull()?.id.orEmpty()
+                state.copy(parseApis = apis, parseApiSelectedId = selected)
+            }
+        }
+    }
+
+    fun closeParseDialog() {
+        _state.update { it.copy(parseDialogVisible = false, parseResolving = false) }
+    }
+
+    fun selectParseApi(id: String) {
+        if (_state.value.parseApis.none { it.id == id }) return
+        _state.update { it.copy(parseApiSelectedId = id, parseError = null) }
+    }
+
+    fun addParseApi(name: String, endpoint: String) {
+        val normalized = normalizeParseEndpoint(endpoint)
+        if (normalized == null) {
+            _state.update { it.copy(parseMessage = "接口地址要以 http:// 或 https:// 开头") }
+            return
+        }
+        viewModelScope.launch {
+            val apis = runCatching { parseApiRepository.add(name.trim().ifEmpty { "自定义解析" }, normalized) }
+                .getOrElse { _state.update { s -> s.copy(parseMessage = it.userMessage()) }; return@launch }
+            _state.update { state ->
+                val added = apis.firstOrNull { it.endpoint == normalized }
+                state.copy(
+                    parseApis = apis,
+                    parseApiSelectedId = added?.id ?: state.parseApiSelectedId,
+                    parseMessage = "已添加：${added?.name ?: "自定义解析"}",
+                    parseError = null,
+                )
+            }
+        }
+    }
+
+    fun removeParseApi(id: String) {
+        viewModelScope.launch {
+            val apis = runCatching { parseApiRepository.remove(id) }.getOrDefault(_state.value.parseApis)
+            _state.update { state ->
+                val selected = state.parseApiSelectedId.takeIf { selectedId -> apis.any { it.id == selectedId } }
+                    ?: apis.firstOrNull()?.id.orEmpty()
+                state.copy(parseApis = apis, parseApiSelectedId = selected, parseMessage = "已删除解析接口")
+            }
+        }
+    }
+
+    /** 把视频站播放页交给解析接口，拿到直链后直接进播放器。 */
+    fun resolveAndPlay(pageUrl: String) {
+        val url = pageUrl.trim()
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            _state.update { it.copy(parseError = "先粘贴完整的视频页地址（http/https 开头）") }
+            return
+        }
+        val current = _state.value
+        if (current.parseResolving) return
+        val api = current.parseApis.firstOrNull { it.id == current.parseApiSelectedId }
+            ?: current.parseApis.firstOrNull()
+        if (api == null) {
+            _state.update { it.copy(parseError = "没有可用的解析接口，先添加一条") }
+            return
+        }
+        _state.update { it.copy(parseResolving = true, parseError = null, parseMessage = null) }
+        viewModelScope.launch {
+            val result = runCatching { VideoParser.resolve(api.endpoint, url) }
+            result.onSuccess { streamUrl ->
+                playParsedStream(streamUrl)
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(parseResolving = false, parseError = error.userMessage())
+                }
+            }
+        }
+    }
+
+    private fun playParsedStream(streamUrl: String) {
+        val movie = Movie(
+            id = 0,
+            apiLineId = "parse",
+            apiLineName = "解析",
+            name = "解析播放",
+            typeId = 0,
+            typeName = "",
+            posterUrl = "",
+            remarks = "跨界解析",
+            year = "",
+            area = "",
+            language = "",
+            actor = "",
+            director = "",
+            duration = "",
+            description = "由解析接口换出的直链",
+            playSources = listOf(
+                PlaySource(
+                    name = "解析线路",
+                    episodes = listOf(PlayEpisode(title = "正片", url = streamUrl)),
+                    lineId = "parse",
+                    lineName = "解析线路",
+                    sourceName = "解析线路",
+                    movieId = 0,
+                ),
+            ),
+        )
+        stopHistoryRecovery()
+        _state.update {
+            it.copy(
+                screen = TvScreen.Player,
+                detailMovie = movie,
+                detailReturnScreen = TvScreen.Settings,
+                detailLoading = false,
+                detailError = null,
+                selectedSourceIndex = 0,
+                selectedEpisodeIndex = 0,
+                playerSourceIndex = 0,
+                playerEpisodeIndex = 0,
+                playerStartPositionMs = 0L,
+                playerCanSkipIntro = false,
+                playerPlayWhenReady = true,
+                parseDialogVisible = false,
+                parseResolving = false,
+                parseError = null,
+            )
+        }
     }
 
     /** 删除一条扫码/文件加进来的自定义视频源，删掉首页与搜索都不再出现。 */

@@ -51,6 +51,9 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
     val homeSourceFocus = remember { FocusRequester() }
     val tvSourcesFocus = remember { FocusRequester() }
     var sourcePickerOpened by remember { mutableStateOf(false) }
+    LaunchedEffect(state.parseApis.isEmpty()) {
+        if (state.parseApis.isEmpty()) actions.refreshParseApis()
+    }
     LaunchedEffect(state.homeSourcePicker != null) {
         if (state.homeSourcePicker != null) {
             sourcePickerOpened = true
@@ -100,6 +103,9 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
         )
     }
 
+    if (state.parseDialogVisible) {
+        ParsePlaybackDialog(state = state, actions = actions)
+    }
     PageSurface { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(
@@ -168,6 +174,21 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                             "U盘 / 本地 txt",
                             enabled = state.appSettingsLoaded,
                             onClick = actions::requestVideoApiImportFile,
+                        )
+                    }
+                    SettingsGroup("在线解析") {
+                        SettingsRow(
+                            "解析视频页地址",
+                            "粘贴链接 · 换直链播放",
+                            enabled = state.appSettingsLoaded,
+                            onClick = actions::openParseDialog,
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            "可用解析接口",
+                            "${state.parseApis.size} 条",
+                            enabled = state.appSettingsLoaded,
+                            onClick = actions::openParseDialog,
                         )
                     }
                     SettingsGroup("电视源") {
