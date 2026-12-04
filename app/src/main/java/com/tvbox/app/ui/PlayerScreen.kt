@@ -457,8 +457,12 @@ fun PlayerScreen(
             activity.requestedOrientation = requested
         }
     }
-    DisposableEffect(activity) {
-        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+    // 退出播放器回到进播放器前的方向：手机是竖屏，电视是横屏。
+    val restoreOrientation = remember(activity) {
+        activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    }
+    DisposableEffect(activity, restoreOrientation) {
+        onDispose { activity?.requestedOrientation = restoreOrientation }
     }
 
     LaunchedEffect(state.playerSourceIndex, source.episodes) {

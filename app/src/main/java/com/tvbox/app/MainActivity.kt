@@ -1,4 +1,4 @@
-package com.tvbox.app
+﻿package com.tvbox.app
 
 import android.Manifest
 import android.content.ClipData
@@ -28,7 +28,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.tvbox.app.data.DefaultAppUpdateRepository
 import com.tvbox.app.data.DefaultDoubanHotRepository
 import com.tvbox.app.data.DefaultMovieRepository
+import android.content.pm.ActivityInfo
 import com.tvbox.app.data.SharedAppSettingsRepository
+import com.tvbox.app.ui.detectDeviceMode
 import com.tvbox.app.data.InMemoryDoubanHotCache
 import com.tvbox.app.data.SharedHistoryRepository
 import com.tvbox.app.data.SharedPlaybackHealthRepository
@@ -105,6 +107,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 手机/平板以竖屏进入，电视保持横屏；播放器再按视频比例自动切。
+        if (detectDeviceMode() == com.tvbox.app.domain.DeviceMode.Mobile) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         pendingExportApkPath = savedInstanceState?.getString("pendingExportApk")
         pendingInstallPermissionAction = savedInstanceState?.getString("pendingUpdateApk")
             ?.let { InstallPermissionAction.InstallDownloadedApk(it) }
@@ -366,6 +372,7 @@ private class TvBoxViewModelFactory(
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return TvBoxViewModel(
+            initialDeviceMode = activity.detectDeviceMode(),
             repository = DefaultMovieRepository(),
             doubanHotRepository = DefaultDoubanHotRepository(
                 cache = InMemoryDoubanHotCache(),

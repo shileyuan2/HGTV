@@ -186,6 +186,8 @@ data class TvBoxUiState(
 
 class TvBoxViewModel(
     private val repository: MovieRepository = DefaultMovieRepository(),
+    /** 启动时按设备类型判定：手机/平板进手机模式，电视保持电视模式。 */
+    private val initialDeviceMode: DeviceMode = DeviceMode.Television,
     private val doubanHotRepository: DoubanHotRepository = DefaultDoubanHotRepository(),
     private val liveRepository: LiveRepository = DefaultLiveRepository(),
     private val appUpdateRepository: AppUpdateRepository = DefaultAppUpdateRepositoryPlaceholder(),
@@ -231,6 +233,7 @@ class TvBoxViewModel(
         viewModelScope.launch {
             val settings = runCatching { appSettingsRepository.getSettings() }
                 .getOrDefault(AppSettings())
+                .copy(deviceMode = initialDeviceMode)
             videoSourceCatalogRepository?.loadCachedSources()?.let(repository::replaceDefaultApiLines)
             repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
             applyDisabledApiLines(settings)
