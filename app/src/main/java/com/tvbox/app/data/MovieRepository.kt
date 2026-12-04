@@ -106,7 +106,9 @@ class DefaultMovieRepository(
     override fun updateCustomApiLines(customApiLines: List<ApiLine>) {
         this.customApiLines = customApiLines
             .filter { it.id.isNotBlank() && it.name.isNotBlank() && it.baseUrls.isNotEmpty() }
-            .distinctBy { it.id }
+            .distinctBy { line ->
+                line.baseUrls.first().lowercase().removePrefix("https://").removePrefix("http://").trimEnd('/')
+            }
     }
 
     override suspend fun getCategories(apiLineId: String): List<Category> = withContext(Dispatchers.IO) {

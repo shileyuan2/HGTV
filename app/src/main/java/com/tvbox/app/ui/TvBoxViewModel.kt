@@ -2124,14 +2124,15 @@ class TvBoxViewModel(
                 baseUrl = url,
             )
         }
-        val merged = buildList {
-            addAll(currentSettings.customVideoApiLines.filterNot { old ->
-                newLines.any { it.id == old.id || it.baseUrl.equals(old.baseUrl, ignoreCase = true) }
-            })
-            addAll(newLines)
-        }
+        // 自动去重：同一地址（忽略 http/https、大小写、结尾斜杠）只保留一条，
+        // 导入列表内部重复的也一并合并掉。
+        val knownKeys = currentSettings.customVideoApiLines
+            .map { apiLineKey(it.baseUrl) }
+            .toMutableSet()
+        val uniqueNewLines = newLines.filter { knownKeys.add(apiLineKey(it.baseUrl)) }
+        val merged = currentSettings.customVideoApiLines + uniqueNewLines
         val settings = currentSettings.copy(
-            homeApiLineId = newLines.first().id,
+            homeApiLineId = uniqueNewLines.first().id,
             customVideoApiLines = merged,
         )
         saveSettings(settings)
@@ -2140,7 +2141,7 @@ class TvBoxViewModel(
         _state.update {
             it.copy(
                 apiLines = repository.apiLines.filterBySourceSwitches(settings),
-                selectedApiLineId = newLines.first().id,
+                selectedApiLineId = uniqueNewLines.first().id,
                 appSettings = settings,
                 selectedParentCategoryId = null,
                 selectedCategoryId = null,
@@ -2153,7 +2154,11 @@ class TvBoxViewModel(
                 videoApiConfigServerUrl = null,
                 videoApiConfigServerUrls = emptyList(),
                 videoApiConfigServerError = null,
-                videoApiConfigSavedMessage = "已添加 ${newLines.size} 个视频接口，共 ${merged.size} 个",
+                videoApiConfigSavedMessage = if (uniqueNewLines.size < newLines.size) {
+                    "已添加 ${uniqueNewLines.size} 个视频接口（自动去重 ${newLines.size - uniqueNewLines.size} 条），共 ${merged.size} 个"
+                } else {
+                    "已添加 ${uniqueNewLines.size} 个视频接口，共 ${merged.size} 个"
+                },
             )
         }
         refreshHome()
@@ -2246,6 +2251,14 @@ private fun TvBoxUiState.playbackHealthKeyOrNull(): String? {
 private fun String.normalizeAiMatchText(): String {
     return lowercase().filter { it.isLetterOrDigit() }
 }
+
+/** 判断两个接口地址是否算同一个：忽略协议、大小写和结尾斜杠。 */
+private fun apiLineKey(baseUrl: String): String =
+    baseUrl.trim()
+        .lowercase()
+        .removePrefix("https://")
+        .removePrefix("http://")
+        .trimEnd('/')
 
 private fun customVideoApiLineId(baseUrl: String): String {
     return "custom_" + Integer.toUnsignedString(baseUrl.lowercase().hashCode(), 36)
