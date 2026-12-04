@@ -601,8 +601,8 @@ private fun MovieGrid(
     val minPosterWidth = TvLayout.PosterGridMinWidth
     val posterSlots = ((contentWidth + gridGap) / (minPosterWidth * 0.9f + gridGap)).toInt()
         .coerceIn(if (narrowHome) 2 else 1, 6)
-    // 手机竖屏：固定一行 3 张，不受主题和字号影响。
-    val phoneSlots = 3
+    // 手机竖屏：固定一行 2 张（3 张字太小看不清），不受主题和字号影响。
+    val phoneSlots = 2
     val columns = when {
         narrowHome -> GridCells.Fixed(phoneSlots)
         defaultHome -> GridCells.Fixed(posterSlots)
