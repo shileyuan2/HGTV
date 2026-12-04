@@ -6,6 +6,8 @@ data class AppSettings(
     val homeApiLineId: String = "liangzi",
     val homeSourcePromptHandled: Boolean = false,
     val customVideoApiLines: List<CustomVideoApiLine> = emptyList(),
+    val builtinSourcesEnabled: Boolean = true,
+    val customSourcesEnabled: Boolean = true,
     val theme: TvTheme = TvTheme.Cinema,
     val fontScale: TvFontScale = TvFontScale.Normal,
     val aiProviderId: String = AiProviders.default.id,

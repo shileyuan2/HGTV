@@ -41,6 +41,8 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
                 ?: AppSettings().homeApiLineId,
             homeSourcePromptHandled = prefs.getBoolean(KEY_HOME_SOURCE_PROMPT_HANDLED, false),
             customVideoApiLines = readCustomVideoApiLines(),
+            builtinSourcesEnabled = prefs.getBoolean(KEY_BUILTIN_SOURCES_ENABLED, true),
+            customSourcesEnabled = prefs.getBoolean(KEY_CUSTOM_SOURCES_ENABLED, true),
             tvSources = runCatching {
                 json.decodeFromString<TvSourceSettings>(prefs.getString(KEY_TV_SOURCES, "{}").orEmpty())
             }.getOrDefault(TvSourceSettings()),
@@ -49,6 +51,8 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             homeApiLineId = raw.homeApiLineId,
             homeSourcePromptHandled = raw.homeSourcePromptHandled,
             customVideoApiLines = raw.customVideoApiLines,
+            builtinSourcesEnabled = raw.builtinSourcesEnabled,
+            customSourcesEnabled = raw.customSourcesEnabled,
             tvSources = raw.tvSources,
         )
         saveSettings(sanitized)
@@ -60,6 +64,8 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_HOME_API_LINE_ID, settings.homeApiLineId)
             .putBoolean(KEY_HOME_SOURCE_PROMPT_HANDLED, settings.homeSourcePromptHandled)
             .putString(KEY_CUSTOM_VIDEO_API_LINES, json.encodeToString(settings.customVideoApiLines))
+            .putBoolean(KEY_BUILTIN_SOURCES_ENABLED, settings.builtinSourcesEnabled)
+            .putBoolean(KEY_CUSTOM_SOURCES_ENABLED, settings.customSourcesEnabled)
             .putString(KEY_THEME, settings.theme.storageKey)
             .putString(KEY_FONT_SCALE, settings.fontScale.storageKey)
             .putString(KEY_AI_PROVIDER_ID, settings.aiProviderId)
@@ -102,6 +108,8 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_HOME_API_LINE_ID = "home_api_line_id"
         const val KEY_HOME_SOURCE_PROMPT_HANDLED = "home_source_prompt_handled"
         const val KEY_CUSTOM_VIDEO_API_LINES = "custom_video_api_lines"
+        const val KEY_BUILTIN_SOURCES_ENABLED = "builtin_sources_enabled"
+        const val KEY_CUSTOM_SOURCES_ENABLED = "custom_sources_enabled"
         const val KEY_THEME = "theme"
         const val KEY_FONT_SCALE = "font_scale"
         const val KEY_AI_PROVIDER_ID = "ai_provider_id"

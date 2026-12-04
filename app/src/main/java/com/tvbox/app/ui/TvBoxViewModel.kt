@@ -231,7 +231,7 @@ class TvBoxViewModel(
                 .getOrDefault(AppSettings())
             videoSourceCatalogRepository?.loadCachedSources()?.let(repository::replaceDefaultApiLines)
             repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
-            val availableApiLines = repository.apiLines
+            val availableApiLines = repository.apiLines.filterBySourceSwitches(settings)
             val selectedApiLineId = settings.homeApiLineId
                 .takeIf { apiLineId -> availableApiLines.any { it.id == apiLineId } }
                 ?: availableApiLines.firstOrNull()?.id.orEmpty()
@@ -280,7 +280,7 @@ class TvBoxViewModel(
         if (state.homeSourcePicker != null) return false
         pendingDefaultVideoSources = null
         repository.replaceDefaultApiLines(pending)
-        val lines = repository.apiLines
+        val lines = repository.apiLines.filterBySourceSwitches(state.appSettings)
         if (lines == state.apiLines) return false
         val active = lines.firstOrNull { it.id == state.selectedApiLineId }
             ?: lines.firstOrNull { it.id == state.appSettings.homeApiLineId }
@@ -909,6 +909,54 @@ class TvBoxViewModel(
         val settings = _state.value.appSettings.copy(checkUpdatesOnStartup = enabled)
         saveSettings(settings)
         _state.update { it.copy(appSettings = settings) }
+    }
+
+    /** 只保留开关打开的数据源：自定义那组看 customSourcesEnabled，内置那组看 builtinSourcesEnabled。 */
+    private fun List<ApiLine>.filterBySourceSwitches(settings: AppSettings): List<ApiLine> {
+        val customIds = settings.customVideoApiLines.map { it.id }.toSet()
+        return filter { line ->
+            if (line.id in customIds) settings.customSourcesEnabled else settings.builtinSourcesEnabled
+        }
+    }
+
+    fun setBuiltinSourcesEnabled(enabled: Boolean) = setSourceSwitch(enabled, custom = false)
+
+    fun setCustomSourcesEnabled(enabled: Boolean) = setSourceSwitch(enabled, custom = true)
+
+    private fun setSourceSwitch(enabled: Boolean, custom: Boolean) {
+        val current = _state.value
+        val settings = if (custom) {
+            current.appSettings.copy(customSourcesEnabled = enabled)
+        } else {
+            current.appSettings.copy(builtinSourcesEnabled = enabled)
+        }
+        if (settings != current.appSettings) saveSettings(settings)
+        val visible = repository.apiLines.filterBySourceSwitches(settings)
+        val keep = current.selectedApiLineId.takeIf { id -> visible.any { it.id == id } }
+        val next = keep ?: visible.firstOrNull()?.id.orEmpty()
+        val changed = next != current.selectedApiLineId
+        _state.update {
+            it.copy(
+                appSettings = settings,
+                apiLines = visible,
+                selectedApiLineId = next,
+                selectedParentCategoryId = if (changed) null else it.selectedParentCategoryId,
+                selectedCategoryId = if (changed) null else it.selectedCategoryId,
+                categories = if (changed) emptyList() else it.categories,
+                movies = if (changed) emptyList() else it.movies,
+                doubanHotMovies = if (changed) emptyList() else it.doubanHotMovies,
+                page = if (changed) 1 else it.page,
+                pageCount = if (changed) 1 else it.pageCount,
+                total = if (changed) 0 else it.total,
+                homeError = null,
+                homeNotice = if (visible.isEmpty()) "所有数据源都已关闭，打开开关后恢复显示" else null,
+            )
+        }
+        if (changed && visible.isNotEmpty()) {
+            updateHomeApiLine(next, forceRefresh = true)
+        } else if (visible.isEmpty()) {
+            homeJob?.cancel()
+        }
     }
 
     fun updatePlaybackAgentAutoSwitch(enabled: Boolean) {
@@ -1990,7 +2038,7 @@ class TvBoxViewModel(
         repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
         _state.update {
             it.copy(
-                apiLines = repository.apiLines,
+                apiLines = repository.apiLines.filterBySourceSwitches(settings),
                 selectedApiLineId = newLines.first().id,
                 appSettings = settings,
                 selectedParentCategoryId = null,

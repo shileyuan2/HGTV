@@ -51,10 +51,19 @@ object UpdateMirrors {
         if (apkUrl.isBlank()) return emptyList()
         val list = mutableListOf(apkUrl)
         if (apkUrl.contains("github.com") || apkUrl.contains("githubusercontent.com")) {
+            // 国内直连镜像：下载前会并发测首字节，谁快用谁。
             list += "https://gh-proxy.com/$apkUrl"
             list += "https://ghfast.top/$apkUrl"
-            list += "https://hub.gitmirror.com/$apkUrl"
             list += "https://ghps.cc/$apkUrl"
+            list += "https://hub.gitmirror.com/$apkUrl"
+            list += "https://ghproxy.net/$apkUrl"
+            // raw.githubusercontent.com 的包还能走 jsdelivr CDN（比前缀代理更稳）
+            Regex("https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$")
+                .find(apkUrl)?.let { m ->
+                    val (owner, repo, ref, path) = m.destructured
+                    list += "https://cdn.jsdelivr.net/gh/$owner/$repo@$ref/$path"
+                    list += "https://fastly.jsdelivr.net/gh/$owner/$repo@$ref/$path"
+                }
         }
         // 已经是镜像地址时不重复套壳
         if (apkUrl.startsWith("https://gh-proxy.com/") || apkUrl.startsWith("https://ghfast.top/")) {

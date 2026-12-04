@@ -84,14 +84,14 @@ internal fun DefaultHomeHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                HomeBrand(sourceName)
+                HomeBrand(sourceName, actions)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     HomeShortcuts(actions, firstActionModifier)
                 }
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeBrand(sourceName)
+                HomeBrand(sourceName, actions)
                 HomeShortcuts(actions, firstActionModifier)
             }
         }
@@ -99,7 +99,7 @@ internal fun DefaultHomeHeader(
 }
 
 @Composable
-private fun HomeBrand(sourceName: String?) {
+private fun HomeBrand(sourceName: String?, actions: TvBoxViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(
@@ -110,9 +110,35 @@ private fun HomeBrand(sourceName: String?) {
             }
             Text("HGTV", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
-        if (!sourceName.isNullOrBlank()) {
-            Text("首页数据源 · $sourceName", style = MaterialTheme.typography.labelMedium, color = HomeMuted)
-        }
+        HomeSourcePill(sourceName, actions)
+    }
+}
+
+/** 首页标题下方的数据源切换入口，按 OK 直接打开数据源选择。 */
+@Composable
+private fun HomeSourcePill(sourceName: String?, actions: TvBoxViewModel) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        Modifier
+            .heightIn(min = 34.dp)
+            .clip(shape)
+            .background(if (focused) TvColors.Accent.copy(alpha = 0.22f) else HomePillBackground)
+            .border(2.dp, if (focused) TvColors.Accent else Color.Transparent, shape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(role = Role.Button) { actions.openHomeSourcePicker() }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            if (sourceName.isNullOrBlank()) "首页数据源 · 未选择" else "首页数据源 · $sourceName",
+            style = MaterialTheme.typography.labelMedium,
+            color = if (focused) Color.White else HomeMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text("切换 ›", style = MaterialTheme.typography.labelMedium, color = TvColors.Accent, maxLines = 1)
     }
 }
 

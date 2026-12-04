@@ -660,6 +660,13 @@ fun PlayerScreen(
                     AndroidKeyEvent.KEYCODE_DPAD_CENTER,
                     AndroidKeyEvent.KEYCODE_ENTER,
                     -> {
+                        // 确定键只负责播放/暂停，不再顺手唤出控制栏；唤出交给下键。
+                        if (controlsVisible) false else {
+                            if (event.type == KeyEventType.KeyUp) togglePlaybackByGesture()
+                            true
+                        }
+                    }
+                    AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
                         if (controlsVisible) false else {
                             if (event.type == KeyEventType.KeyUp) { controlsVisible = true; controlsInteraction++ }
                             true

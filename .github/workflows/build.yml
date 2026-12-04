@@ -28,18 +28,18 @@ jobs:
           echo "sdkmanager at: $SDKM"
           yes | "$SDKM" --licenses > /dev/null 2>&1 || true
 
+      # 固定签名：密钥库随仓库走，保证每次构建签名一致，老版本可直接覆盖安装升级。
+      # 早期工作流在缺少 secret 时用 keytool 现场生成，每次构建密钥都不同，
+      # 导致 Android 判定签名冲突、必须卸载旧版才能装新版。
       - name: Prepare signing keystore
-        env:
-          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_PATH"
-          else
-            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -alias "$KEY_ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" \
-              -dname "CN=HGTV, OU=HGTV, O=HGTV, L=Hangzhou, ST=Zhejiang, C=CN"
-          fi
+          test -f signing/hgtv.keystore || { echo "missing signing/hgtv.keystore"; exit 1; }
+          cp signing/hgtv.keystore "$KEYSTORE_PATH"
+          keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" | grep -i "SHA256:" | head -n 1
+
+      - name: Verify signing config
+        run: |
+          grep -n "signingConfigs" -A8 app/build.gradle.kts | head -n 20
 
       - name: Build release APK
         env:

@@ -124,13 +124,30 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                     }
                 },
                 right = {
-                    SettingsGroup("视频接口") {
+                    SettingsGroup("内置数据源") {
+                        SettingsSwitchRow(
+                            "启用内置数据源",
+                            settings.builtinSourcesEnabled,
+                            actions::setBuiltinSourcesEnabled,
+                        )
+                        SettingsDivider()
                         SettingsRow(
-                            "首页数据源",
-                            state.preferredHomeApiLine?.name ?: "未选择",
-                            enabled = state.apiLines.isNotEmpty(),
-                            modifier = Modifier.focusRequester(homeSourceFocus),
-                            onClick = actions::openHomeSourcePicker,
+                            "内置源数量",
+                            "${state.apiLines.count { line -> settings.customVideoApiLines.none { it.id == line.id } }} 个",
+                            onClick = {},
+                        )
+                    }
+                    SettingsGroup("自定义数据源") {
+                        SettingsSwitchRow(
+                            "启用自定义数据源",
+                            settings.customSourcesEnabled,
+                            actions::setCustomSourcesEnabled,
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            "自定义源数量",
+                            "${settings.customVideoApiLines.size} 个",
+                            onClick = {},
                         )
                         SettingsDivider()
                         SettingsRow(
