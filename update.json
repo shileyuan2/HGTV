@@ -1,16 +1,17 @@
 {
-  "versionCode": 37,
-  "versionName": "1.0.36",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.36/apk/hgtv.apk",
-  "apkSha256": "caa331682090f8c9ba30eae87eb1637fb9be60c9110d6acd795b1969afe6ee22",
-  "apkSize": 5212671,
+  "versionCode": 41,
+  "versionName": "1.0.40",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.40/apk/hgtv.apk",
+  "apkSha256": "09cfd923d7af16437862d4cbbe6a0e5b02ef18af496c953260950ccf448c22de",
+  "apkSize": 5229055,
   "force": false,
-  "notes": "新增 Conflux 扩展源引擎（手机+电视），CMS 可一键关闭",
+  "notes": "修复连续装多个扩展只生效一个；订阅支持影视仓格式与聚合地址",
   "changelog": [
-    "新增「扩展源（Conflux）」：支持订阅 JSON 从文件导入或填订阅地址安装",
-    "每个扩展可单独开关、单独删除，关闭后不参与首页和搜索",
-    "扩展源和原来的 CMS 源互不影响，设置里可一键关闭全部内置 CMS 源",
-    "扩展播放地址按集现取，进播放器前自动解析",
-    "手机端与电视端同一套能力，界面各自适配"
+    "修复装 9 个扩展最后只剩 1 个源的问题（脚本缓存按内容哈希判定）",
+    "订阅格式自动识别：Conflux 扩展订阅 / 影视仓 sites 配置 / urls 聚合订阅",
+    "影视仓式的 sites 配置会直接作为自定义 CMS 源导入，自动去重",
+    "订阅下载改用浏览器 UA，网络失败时给出具体原因（超时/证书/域名解析）",
+    "扩展页新增「粘贴 JSON」，浏览器能打开但应用下不了时可整段粘贴安装",
+    "设置里「一键关闭全部 CMS 源」＝内置＋自定义一起关，扩展源不受影响"
   ]
 }
