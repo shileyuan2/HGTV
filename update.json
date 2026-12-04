@@ -1,14 +1,14 @@
 {
-  "versionCode": 26,
-  "versionName": "1.0.25",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.25/apk/hgtv.apk",
-  "apkSha256": "b59ce7601f071aeb1c54cc17e9c5e41da92fcee5005465e52c93255ae99b6d96",
+  "versionCode": 28,
+  "versionName": "1.0.27",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.27/apk/hgtv.apk",
+  "apkSha256": "cc3a8efa54ee76f1d08cc19378fb330efd82a37bc5082905968164f0f373dbdb",
   "apkSize": 5163519,
   "force": false,
-  "notes": "手机端支持滑动输入方向口令；默认 2 倍速；首页返回先回顶部",
+  "notes": "手机进入即竖屏，视频按比例自动横竖切换",
   "changelog": [
-    "伪装页支持手指滑动：上划=上键、下划=下键、左划=左键、右划=右键",
-    "手机按 ↑↓←→ 顺序划四下即可进入影视界面",
-    "默认播放速度 2 倍、首页下滑返回先回顶部保持不变"
+    "手机/平板启动主界面固定竖屏，不再横着显示",
+    "播放时按视频比例自动切：竖版短视频竖屏播放，横版影视横屏播放",
+    "退出播放器回竖屏；电视端仍是全横屏"
   ]
 }
