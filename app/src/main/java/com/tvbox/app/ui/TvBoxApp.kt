@@ -2,6 +2,7 @@
 
 import android.view.KeyEvent as AndroidKeyEvent
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -194,6 +195,10 @@ private fun HomeContent(state: TvBoxUiState, actions: TvBoxViewModel, contentWid
     var movingToNavigation by remember { mutableStateOf(false) }
     var navigationUpHeld by remember { mutableStateOf(false) }
     val movieGridState = rememberLazyGridState()
+    // 首页往下翻了很多再按返回：先回顶部，只有已经在顶部时返回键才交给系统（双击退出）。
+    BackHandler(enabled = !movieGridState.isAtStart()) {
+        navigationScope.launch { movieGridState.animateScrollToItem(0) }
+    }
     val homeFocus = rememberReturnFocus()
     val homeTopContentVisible by remember {
         derivedStateOf { movieGridState.isAtStart() }
