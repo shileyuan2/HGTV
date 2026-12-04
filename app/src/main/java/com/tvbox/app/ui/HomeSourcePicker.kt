@@ -49,11 +49,19 @@ internal fun HomeSourcePicker(
     picker: HomeSourcePickerState,
     lines: List<ApiLine>,
     current: ApiLine?,
+    favorites: Set<String>,
     onScan: () -> Unit,
     onSelect: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sources = remember(lines, picker) { picker.order(lines.distinctBy { it.id }) }
+    // 点过星的线路永远排在前面：先用星标分组，组内再按测速结果排。
+    val sources = remember(lines, picker, favorites) {
+        val distinct = lines.distinctBy { it.id }
+        val starred = distinct.filter { it.id in favorites }
+        val rest = distinct.filterNot { it.id in favorites }
+        picker.order(starred) + picker.order(rest)
+    }
     val recommendation = picker.recommendation(sources)
     val focusId = when {
         picker.testing -> null
@@ -125,10 +133,12 @@ internal fun HomeSourcePicker(
                             HomeSourceRow(
                                 source = source,
                                 recommended = recommendation == source.id,
+                                favorite = source.id in favorites,
                                 probe = picker.probes[source.id],
                                 testing = picker.testing,
                                 modifier = if (focusId == source.id) Modifier.focusRequester(sourceFocus) else Modifier,
                                 onSelect = { onSelect(source.id) },
+                                onToggleFavorite = { onToggleFavorite(source.id) },
                             )
                         }
                     }
@@ -161,10 +171,12 @@ internal fun HomeSourcePicker(
 private fun HomeSourceRow(
     source: ApiLine,
     recommended: Boolean,
+    favorite: Boolean,
     probe: HomeSourceProbe?,
     testing: Boolean,
     modifier: Modifier,
     onSelect: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -187,6 +199,18 @@ private fun HomeSourceRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClick = onToggleFavorite)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        ) {
+            Text(
+                if (favorite) "★" else "☆",
+                color = if (favorite) colors.primary else colors.onSurfaceVariant,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
         Text(source.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (recommended) Text("推荐", color = colors.primary, style = MaterialTheme.typography.labelMedium)
         if (status.isNotEmpty()) {

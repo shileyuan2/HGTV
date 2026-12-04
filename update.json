@@ -1,14 +1,13 @@
 {
-  "versionCode": 21,
-  "versionName": "1.0.20",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.20/apk/hgtv.apk",
-  "apkSha256": "62ef76d52a40ae4f2999711d0e66f57fe9ecc9edb4600de2be78024e632c384d",
-  "apkSize": 5179899,
+  "versionCode": 22,
+  "versionName": "1.0.21",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.21/apk/hgtv.apk",
+  "apkSha256": "d822530f3d8727f289e7b68af06996636549cbbb9fa5fde7709cbed5f374cf60",
+  "apkSize": 5147131,
   "force": false,
-  "notes": "新增「解析播放」：视频页地址换直链播放；扫码地址改按实际出口网卡给出",
+  "notes": "移除解析播放功能，回到纯采集源模式",
   "changelog": [
-    "设置页新增「解析视频页地址」，粘贴视频网站播放页即可换出 m3u8/mp4 直链播放",
-    "解析接口可自行增删，内置黄果 Worker 等三条；接口失效时换一条再试",
-    "扫码添加视频接口改为按实际出口网卡给地址，二维码有效期延长到 10 分钟"
+    "删除「解析视频页地址」入口与解析接口管理",
+    "扫码添加视频接口保留按出口网卡给出地址、二维码 10 分钟有效"
   ]
 }

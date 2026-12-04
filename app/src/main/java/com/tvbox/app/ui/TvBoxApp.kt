@@ -118,8 +118,10 @@ fun TvBoxApp(
                 picker = picker,
                 lines = state.apiLines,
                 current = state.preferredHomeApiLine,
+                favorites = state.appSettings.favoriteApiLineIds.toSet(),
                 onScan = actions::startHomeSourceProbe,
                 onSelect = actions::selectHomeSource,
+                onToggleFavorite = actions::toggleFavoriteApiLine,
                 onDismiss = actions::dismissHomeSourcePicker,
             )
         } else {

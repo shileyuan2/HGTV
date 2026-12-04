@@ -8,6 +8,7 @@ data class AppSettings(
     val customVideoApiLines: List<CustomVideoApiLine> = emptyList(),
     val builtinSourcesEnabled: Boolean = true,
     val customSourcesEnabled: Boolean = true,
+    val favoriteApiLineIds: List<String> = emptyList(),
     val theme: TvTheme = TvTheme.Cinema,
     val fontScale: TvFontScale = TvFontScale.Normal,
     val aiProviderId: String = AiProviders.default.id,

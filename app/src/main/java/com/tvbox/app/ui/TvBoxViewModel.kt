@@ -1008,6 +1008,18 @@ class TvBoxViewModel(
 
     fun setCustomSourcesEnabled(enabled: Boolean) = setSourceSwitch(enabled, custom = true)
 
+    /** 给某条线路点星/取消星：收藏的线路在首页数据源列表里排到最前面。 */
+    fun toggleFavoriteApiLine(id: String) {
+        if (id.isBlank()) return
+        val current = _state.value
+        val favorites = current.appSettings.favoriteApiLineIds
+        val next = if (id in favorites) favorites - id else favorites + id
+        val settings = current.appSettings.copy(favoriteApiLineIds = next)
+        if (settings == current.appSettings) return
+        saveSettings(settings)
+        _state.update { it.copy(appSettings = settings) }
+    }
+
     /** 把“被关掉”的线路 id 告诉仓储层，让搜索与详情多源匹配也跳过它们。 */
     private fun applyDisabledApiLines(settings: AppSettings) {
         val customIds = settings.customVideoApiLines.map { it.id }.toSet()

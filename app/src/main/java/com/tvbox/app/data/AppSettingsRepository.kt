@@ -1,4 +1,4 @@
-package com.tvbox.app.data
+﻿package com.tvbox.app.data
 
 import android.content.Context
 import com.tvbox.app.domain.AiModelConfig
@@ -43,6 +43,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             customVideoApiLines = readCustomVideoApiLines(),
             builtinSourcesEnabled = prefs.getBoolean(KEY_BUILTIN_SOURCES_ENABLED, true),
             customSourcesEnabled = prefs.getBoolean(KEY_CUSTOM_SOURCES_ENABLED, true),
+            favoriteApiLineIds = readFavoriteApiLineIds(),
             tvSources = runCatching {
                 json.decodeFromString<TvSourceSettings>(prefs.getString(KEY_TV_SOURCES, "{}").orEmpty())
             }.getOrDefault(TvSourceSettings()),
@@ -53,6 +54,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             customVideoApiLines = raw.customVideoApiLines,
             builtinSourcesEnabled = raw.builtinSourcesEnabled,
             customSourcesEnabled = raw.customSourcesEnabled,
+            favoriteApiLineIds = raw.favoriteApiLineIds,
             tvSources = raw.tvSources,
         )
         saveSettings(sanitized)
@@ -66,6 +68,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_CUSTOM_VIDEO_API_LINES, json.encodeToString(settings.customVideoApiLines))
             .putBoolean(KEY_BUILTIN_SOURCES_ENABLED, settings.builtinSourcesEnabled)
             .putBoolean(KEY_CUSTOM_SOURCES_ENABLED, settings.customSourcesEnabled)
+            .putString(KEY_FAVORITE_API_LINE_IDS, json.encodeToString(settings.favoriteApiLineIds))
             .putString(KEY_THEME, settings.theme.storageKey)
             .putString(KEY_FONT_SCALE, settings.fontScale.storageKey)
             .putString(KEY_AI_PROVIDER_ID, settings.aiProviderId)
@@ -82,6 +85,11 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_TV_SOURCES, json.encodeToString(settings.tvSources))
             .apply()
         settings
+    }
+
+    private fun readFavoriteApiLineIds(): List<String> {
+        val raw = prefs.getString(KEY_FAVORITE_API_LINE_IDS, "[]").orEmpty()
+        return runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
     }
 
     private fun readCustomVideoApiLines(): List<CustomVideoApiLine> {
@@ -110,6 +118,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_CUSTOM_VIDEO_API_LINES = "custom_video_api_lines"
         const val KEY_BUILTIN_SOURCES_ENABLED = "builtin_sources_enabled"
         const val KEY_CUSTOM_SOURCES_ENABLED = "custom_sources_enabled"
+        const val KEY_FAVORITE_API_LINE_IDS = "favorite_api_line_ids"
         const val KEY_THEME = "theme"
         const val KEY_FONT_SCALE = "font_scale"
         const val KEY_AI_PROVIDER_ID = "ai_provider_id"
