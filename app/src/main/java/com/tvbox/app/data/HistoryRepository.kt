@@ -35,8 +35,9 @@ class SharedHistoryRepository(
             runCatching {
                 val raw = prefs.getString(KEY_HISTORY, null)
                 if (!raw.isNullOrBlank()) {
-                    items.addAll(json.decodeFromString<List<WatchHistoryItem>>(raw))
+                    val loaded = json.decodeFromString<List<WatchHistoryItem>>(raw)
                         .filterNot { isBlockedContent(it.movieName, it.remarks, it.typeName) }
+                    items.addAll(loaded)
                 }
             }
         } else {
