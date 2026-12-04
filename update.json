@@ -2,7 +2,7 @@
   "versionCode": 10,
   "versionName": "1.0.9",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.9/apk/hgtv.apk",
-  "apkSha256": "b972f7aabd1f9f7aeb47433740ca784a429df2c8fa352898ddcc21216413ee02",
+  "apkSha256": "cf8baef5a0875b172b42fc415eb7fa1952daee0e3a0b9dbe488b88be2e625f6d",
   "apkSize": 5114363,
   "force": false,
   "notes": "更新检查失败会显示具体原因；增加 8 条备用更新通道",
