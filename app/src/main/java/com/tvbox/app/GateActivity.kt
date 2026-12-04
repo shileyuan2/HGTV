@@ -33,6 +33,10 @@ class GateActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_HOME) {
+            goHome()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             progress = 0
             return true
@@ -54,8 +58,18 @@ class GateActivity : ComponentActivity() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        return if (keyCode in SECRET_SEQUENCE || keyCode == KeyEvent.KEYCODE_BACK) true
-        else super.onKeyUp(keyCode, event)
+        return if (keyCode in SECRET_SEQUENCE || keyCode == KeyEvent.KEYCODE_BACK ||
+            keyCode == KeyEvent.KEYCODE_HOME
+        ) true else super.onKeyUp(keyCode, event)
+    }
+
+    /** 伪装页按桌面键，直接回到电视自己的桌面。 */
+    private fun goHome() {
+        val home = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { startActivity(home) }.onFailure { moveTaskToBack(true) }
     }
 
     private fun openApp() {

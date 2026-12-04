@@ -1,13 +1,12 @@
 {
-  "versionCode": 6,
-  "versionName": "1.0.5",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.5/apk/hgtv.apk",
+  "versionCode": 7,
+  "versionName": "1.0.6",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.6/apk/hgtv.apk",
   "apkSha256": "e4a28244f0109149bf844eb7f3ec97731ec10333576794284abd004f72af8aad",
   "apkSize": 5114363,
   "force": false,
-  "notes": "伪装页改为「存储管理」清理界面，口令不变（上→下→左→右）",
+  "notes": "伪装页按桌面键可直接返回电视桌面",
   "changelog": [
-    "伪装页改为系统「存储管理」清理界面，进度与容量动态变化",
-    "口令仍为 ↑ ↓ ← →"
+    "伪装页按桌面键可直接返回电视桌面"
   ]
 }
