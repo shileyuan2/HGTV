@@ -1,14 +1,15 @@
 {
-  "versionCode": 43,
-  "versionName": "1.0.42",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.42/apk/hgtv.apk",
-  "apkSha256": "2a72a236cd4208068df9a750d14ab7cd156f99be5ee0cddc09563435d3087421",
+  "versionCode": 44,
+  "versionName": "1.0.43",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.43/apk/hgtv.apk",
+  "apkSha256": "f430fa8683ff9b71ec331058319eec250f3bfeddb52a9a6c4cb3a687e111ce94",
   "apkSize": 5229055,
   "force": false,
-  "notes": "去掉假 html.load，黑桃/磁力熊改用自带解析器；测速显示失败原因",
+  "notes": "列表请求改用每个包自己声明的 ref，修复扩展源全部无内容",
   "changelog": [
-    "不再提供假的 ctx.html.load，网页解析型扩展改用脚本自带解析器",
-    "测速失败时直接显示脚本返回的原文，便于定位",
-    "超时提示带上具体秒数"
+    "安装时解析每个扩展的 ref（黑桃 heitao:list、瓜子 list:all、磁力熊 cx:list:… 等），请求列表改用它",
+    "已装好的包不用重装，首次访问时自动补解析 ref",
+    "分类 tabs 同样改用真实 ref",
+    "失败提示保留脚本原文"
   ]
 }
