@@ -199,6 +199,7 @@ private fun CustomSourceRow(
     }
 }
 
+@Composable
 private fun DeleteAllConfirmDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(

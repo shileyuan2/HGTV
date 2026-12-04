@@ -28,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -165,55 +167,75 @@ private fun ConfluxPackageRow(
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit,
 ) {
-    var focused by remember { mutableStateOf(false) }
+    // 0 = 整条（开关）有焦点，1 = 删除按钮有焦点。遥控器按右方向键在两者间移动。
+    var focusTarget by remember { mutableIntStateOf(-1) }
     val shape = RoundedCornerShape(10.dp)
+    val mainShape = RoundedCornerShape(8.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 66.dp)
             .clip(shape)
-            .background(
-                if (focused) TvColors.Accent.copy(alpha = 0.18f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-            )
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             .border(
                 2.dp,
-                if (focused) TvColors.Accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                if (focusTarget >= 0) TvColors.Accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
                 shape,
             )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable { onToggle(!pkg.enabled) }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            Modifier
+                .weight(1f)
+                .clip(mainShape)
+                .background(if (focusTarget == 0) TvColors.Accent.copy(alpha = 0.18f) else Color.Transparent)
+                .clickable { onToggle(!pkg.enabled) }
+                .onFocusChanged { if (it.isFocused) focusTarget = 0 }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    pkg.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOf(
+                        pkg.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                        if (pkg.enabled) pkg.capabilityLabel else "已关闭",
+                    ).filterNotNull().joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
-                pkg.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                listOf(pkg.version.takeIf { it.isNotBlank() }?.let { "v$it" }, pkg.capabilityLabel)
-                    .filterNotNull().joinToString(" · "),
+                if (pkg.enabled) "开" else "关",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                color = if (pkg.enabled) TvColors.Accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
             )
+            Switch(checked = pkg.enabled, onCheckedChange = null)
         }
         Text(
             "删除",
-            color = MaterialTheme.colorScheme.error,
+            color = if (focusTarget == 1) Color.White else MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
+                .background(if (focusTarget == 1) TvColors.Accent else Color.Transparent)
                 .clickable { onDelete() }
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .onFocusChanged { if (it.isFocused) focusTarget = 1 }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
         )
-        Switch(checked = pkg.enabled, onCheckedChange = { onToggle(it) })
     }
 }
 
