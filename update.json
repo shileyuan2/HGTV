@@ -1,13 +1,14 @@
 {
-  "versionCode": 22,
-  "versionName": "1.0.21",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.21/apk/hgtv.apk",
-  "apkSha256": "d822530f3d8727f289e7b68af06996636549cbbb9fa5fde7709cbed5f374cf60",
-  "apkSize": 5147131,
+  "versionCode": 23,
+  "versionName": "1.0.22",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.22/apk/hgtv.apk",
+  "apkSha256": "e738f4b22423271ba35b2c89168f9876fda1be356b17d0635f89b1ec18e9ea20",
+  "apkSize": 5163515,
   "force": false,
-  "notes": "移除解析播放功能，回到纯采集源模式",
+  "notes": "首页数据源可点星收藏，收藏线路排序优先；移除解析播放",
   "changelog": [
-    "删除「解析视频页地址」入口与解析接口管理",
-    "扫码添加视频接口保留按出口网卡给出地址、二维码 10 分钟有效"
+    "首页数据源切换列表每条线路前新增★按钮，点一下即收藏，再点取消",
+    "收藏的线路下次打开排序自动置顶，测速结果只在各分组内部排序",
+    "删除上一版的「解析播放」入口与解析接口管理"
   ]
 }
