@@ -436,6 +436,42 @@ class TvBoxViewModel(
         refreshHome()
     }
 
+    /** 一键清空所有自定义视频源，只保留内置源。 */
+    fun clearCustomVideoApiLines() {
+        val current = _state.value
+        if (current.appSettings.customVideoApiLines.isEmpty()) return
+        val removed = current.appSettings.customVideoApiLines.size
+        val settings = current.appSettings.copy(
+            customVideoApiLines = emptyList(),
+            homeApiLineId = "",
+        )
+        saveSettings(settings)
+        repository.updateCustomApiLines(emptyList())
+        applyDisabledApiLines(settings)
+        val visible = repository.apiLines.filterBySourceSwitches(settings)
+        val nextSelected = visible.firstOrNull()?.id.orEmpty()
+        val finalSettings = settings.copy(homeApiLineId = nextSelected)
+        saveSettings(finalSettings)
+        _state.update {
+            it.copy(
+                appSettings = finalSettings,
+                apiLines = visible,
+                selectedApiLineId = nextSelected,
+                selectedParentCategoryId = null,
+                selectedCategoryId = null,
+                categories = emptyList(),
+                movies = emptyList(),
+                doubanHotMovies = emptyList(),
+                page = 1,
+                pageCount = 1,
+                total = 0,
+                homeError = null,
+                videoApiConfigSavedMessage = "已清空 $removed 个自定义视频源",
+            )
+        }
+        refreshHome()
+    }
+
     fun openHomeSourcePicker() {
         if (_state.value.homeSourcePicker != null) return
         if (applyPendingVideoSources()) refreshHome()

@@ -47,9 +47,21 @@ import com.tvbox.app.ui.theme.TvColors
 internal fun CustomVideoSourceManager(state: TvBoxUiState, actions: TvBoxViewModel) {
     val lines = state.appSettings.customVideoApiLines
     var pendingDelete by remember { mutableStateOf<CustomVideoApiLine?>(null) }
+    var clearAllConfirm by remember { mutableStateOf(false) }
     val firstRowFocus = remember { FocusRequester() }
     LaunchedEffect(lines.size) {
         if (lines.isNotEmpty()) runCatching { firstRowFocus.requestFocus() }
+    }
+
+    if (clearAllConfirm) {
+        DeleteAllConfirmDialog(
+            count = lines.size,
+            onConfirm = {
+                actions.clearCustomVideoApiLines()
+                clearAllConfirm = false
+            },
+            onDismiss = { clearAllConfirm = false },
+        )
     }
 
     pendingDelete?.let { target ->
@@ -71,7 +83,12 @@ internal fun CustomVideoSourceManager(state: TvBoxUiState, actions: TvBoxViewMod
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("自定义视频源", style = MaterialTheme.typography.headlineLarge)
-                SettingsActionButton("返回", { actions.closeCustomSourceManager() })
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (lines.isNotEmpty()) {
+                        SettingsActionButton("全部删除", { clearAllConfirm = true })
+                    }
+                    SettingsActionButton("返回", { actions.closeCustomSourceManager() })
+                }
             }
             Spacer(Modifier.height(6.dp))
             Text(
@@ -139,6 +156,30 @@ private fun CustomSourceRow(line: CustomVideoApiLine, modifier: Modifier, onClic
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
         )
+    }
+}
+
+@Composable
+private fun DeleteAllConfirmDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.widthIn(max = 540.dp),
+        ) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("删除全部 $count 个视频源？", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "内置源不受影响；删掉的自定义源首页和搜索都不再出现，需要时可重新扫码或导入。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ManagerDialogButton("取消", primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
+                    ManagerDialogButton("全部删除", primary = true, modifier = Modifier.weight(1f), onClick = onConfirm)
+                }
+            }
+        }
     }
 }
 
