@@ -586,7 +586,8 @@ private fun MovieGrid(
         }
         loadMoreFocused = false
     }
-    val recent = state.historyItems.continueWatching()
+    // 首页不再展示「继续观看」，要看历史去历史页；这里保留空列表以维持既有布局索引。
+    val recent = emptyList<com.tvbox.app.domain.WatchHistoryItem>()
     val feedUnavailable = state.homeLoading || state.homeError != null
     val defaultHome = state.appSettings.theme == TvTheme.Default
     val showFeedTitle = defaultHome && !feedUnavailable && state.homeItemCount > 0
@@ -652,31 +653,6 @@ private fun MovieGrid(
             verticalArrangement = Arrangement.spacedBy(if (defaultHome) 14.dp else 22.dp),
             modifier = Modifier.weight(1f),
         ) {
-            if (recent.isNotEmpty()) {
-                item(key = "continue-watching", span = { GridItemSpan(maxLineSpan) }) {
-                    Column(Modifier.padding(bottom = if (defaultHome) 0.dp else 16.dp)) {
-                        if (defaultHome) DefaultHomeSectionTitle("继续观看")
-                        else Text("继续观看", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(if (defaultHome) 10.dp else 8.dp))
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(resumeGap),
-                            modifier = Modifier.homeNavigationUp(enabled = { true }, onMoveToNavigation).focusGroup(),
-                        ) {
-                            items(recent, key = { "${it.apiLineId}:${it.movieId}" }) { history ->
-                                val key = "continue:${history.apiLineId}:${history.movieId}"
-                                val open = {
-                                    focus.mark(key, 0)
-                                    onContinue(history)
-                                }
-                                val cardModifier = Modifier.width(resumeWidth).then(focus.modifier(key, 0))
-                                    .onFocusChanged { if (it.hasFocus) onContentFocused() }
-                                if (defaultHome) DefaultHomeResumeCard(history, open, cardModifier)
-                                else HistoryItemCard(history, open, cardModifier)
-                            }
-                        }
-                    }
-                }
-            }
             if (feedUnavailable) {
                 item(key = "home-feed-status", span = { GridItemSpan(maxLineSpan) }) {
                     val statusModifier = Modifier.fillMaxWidth().heightIn(min = 180.dp)
