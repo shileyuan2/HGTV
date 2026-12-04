@@ -1,14 +1,15 @@
 {
-  "versionCode": 53,
-  "versionName": "1.0.52",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.52/apk/hgtv.apk",
-  "apkSha256": "57c82218bd438e71f20b2a6c357fa396d91ae94a9fb056f6c096560392a59043",
+  "versionCode": 54,
+  "versionName": "1.0.53",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.53/apk/hgtv.apk",
+  "apkSha256": "04f96c5bd5ad2bd164801e28180ec8da2e15c0d8596fa86263daca8ff50c6120",
   "apkSize": 5245439,
   "force": false,
-  "notes": "自定义视频源支持单条开关；手机搜索页一行两列",
+  "notes": "自定义源/扩展包单条开关在电视上可用（OK 开关，右移删除）",
   "changelog": [
-    "自定义视频源管理页每条右侧加开关，单独关掉的源不参与首页与搜索，不影响其他源",
-    "手机端搜索结果固定一行两列",
-    "单条关闭状态会保存，重启后仍然有效"
+    "自定义视频源管理：整条按 OK 开启/关闭，关掉的源不参与首页和搜索",
+    "同一页按右方向键移到「删除」按 OK 可删掉这一条，不会再误触",
+    "扩展源（Conflux 包）列表同样处理：OK 切开关、右移删除",
+    "手机端点整条或点开关都能切换，点「删除」才删除"
   ]
 }
