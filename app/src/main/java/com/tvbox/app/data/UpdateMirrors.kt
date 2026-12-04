@@ -36,6 +36,11 @@ object UpdateMirrors {
         "https://cdn.jsdelivr.net/gh/$OWNER/$REPO@main/update.json",
         "https://gh-proxy.com/https://raw.githubusercontent.com/$RAW_PATH",
         "https://ghfast.top/https://raw.githubusercontent.com/$RAW_PATH",
+        "https://fastly.jsdelivr.net/gh/$OWNER/$REPO@main/update.json",
+        "https://gcore.jsdelivr.net/gh/$OWNER/$REPO@main/update.json",
+        "https://testingcf.jsdelivr.net/gh/$OWNER/$REPO@main/update.json",
+        "https://hub.gitmirror.com/https://raw.githubusercontent.com/$RAW_PATH",
+        "https://ghps.cc/https://raw.githubusercontent.com/$RAW_PATH",
     )
 
     /**
@@ -48,6 +53,8 @@ object UpdateMirrors {
         if (apkUrl.contains("github.com") || apkUrl.contains("githubusercontent.com")) {
             list += "https://gh-proxy.com/$apkUrl"
             list += "https://ghfast.top/$apkUrl"
+            list += "https://hub.gitmirror.com/$apkUrl"
+            list += "https://ghps.cc/$apkUrl"
         }
         // 已经是镜像地址时不重复套壳
         if (apkUrl.startsWith("https://gh-proxy.com/") || apkUrl.startsWith("https://ghfast.top/")) {

@@ -1,13 +1,14 @@
 {
-  "versionCode": 9,
-  "versionName": "1.0.8",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.8/apk/hgtv.apk",
+  "versionCode": 10,
+  "versionName": "1.0.9",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.9/apk/hgtv.apk",
   "apkSha256": "b972f7aabd1f9f7aeb47433740ca784a429df2c8fa352898ddcc21216413ee02",
   "apkSize": 5114363,
   "force": false,
-  "notes": "扫码批量添加视频接口（不限条数），修复手机打不开页面",
+  "notes": "更新检查失败会显示具体原因；增加 8 条备用更新通道",
   "changelog": [
-    "扫码配置改为批量粘贴，一次可加任意多条接口，不设上限",
-    "配置服务绑定全部网卡并列出所有可用地址，修复手机连不上"
+    "检查更新失败时在设置页显示具体错误",
+    "修复残留下载记录导致新版本不弹窗",
+    "新增 fastly/gcore/testingcf jsdelivr、gitmirror、ghps 备用通道"
   ]
 }

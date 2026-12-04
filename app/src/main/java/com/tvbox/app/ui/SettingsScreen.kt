@@ -166,6 +166,14 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                             "立即检查更新",
                             if (state.updateChecking) "检查中…" else "v${BuildConfig.VERSION_NAME}",
                         ) { if (!state.updateChecking) actions.checkForAppUpdate(showError = true) }
+                        state.updateError?.let {
+                            Text(
+                                it,
+                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                         state.updateNotice?.let {
                             Text(
                                 it,

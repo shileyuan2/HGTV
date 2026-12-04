@@ -747,7 +747,9 @@ class TvBoxViewModel(
                                 updateNotice = "已是最新版本 v${BuildConfig.VERSION_NAME}",
                                 updateError = null,
                             )
-                        } else if (it.updateDownloading || it.updateDownloadedApkPath != null) {
+                        } else if (it.updateDownloading ||
+                            it.updateDownloadedApkPath?.let { path -> java.io.File(path).isFile } == true
+                        ) {
                             it.copy(updateChecking = false)
                         } else {
                             it.copy(
@@ -767,7 +769,7 @@ class TvBoxViewModel(
                     _state.update {
                         it.copy(
                             updateChecking = false,
-                            updateNotice = null,
+                            updateNotice = if (showError) null else "检查更新失败：${error.userMessage()}",
                             updateDialogVisible = showError && it.availableUpdate != null,
                             updateError = if (showError) error.userMessage() else null,
                         )
