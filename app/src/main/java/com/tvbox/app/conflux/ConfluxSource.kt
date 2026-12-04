@@ -70,11 +70,10 @@ class ConfluxSource(
     private fun normalizePageToken(next: JsonElement): JsonElement {
         val obj = next.jsonObjectOrNull() ?: return next
         if (obj.containsKey("type")) return next
-        val pageValue = (obj["page"] as? JsonPrimitive)?.intOrNull ?: return next
+        val pageValue = (obj["page"] as? JsonPrimitive)?.content?.toIntOrNull() ?: return next
         return buildJsonObject {
             obj.forEach { (k, v) -> put(k, v) }
             put("type", "page")
-            put("page", pageValue)
         }
     }
 
