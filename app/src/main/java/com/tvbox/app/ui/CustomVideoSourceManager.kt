@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -94,7 +95,7 @@ internal fun CustomVideoSourceManager(state: TvBoxUiState, actions: TvBoxViewMod
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "共 ${lines.size} 条。右侧开关单独关掉某一条，它不参与首页和搜索；选中条目按 OK 删除。",
+                "共 ${lines.size} 条。选中一条按 OK 开关它，关掉的源不参与首页和搜索；按右方向键到「删除」可删掉这一条。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -129,48 +130,75 @@ private fun CustomSourceRow(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    var focused by remember { mutableStateOf(false) }
+    // 0 = 整条（开关）有焦点，1 = 删除按钮有焦点，-1 = 都没有。电视遥控器按右方向键在两者间移动。
+    var focusTarget by remember { mutableIntStateOf(-1) }
     val shape = RoundedCornerShape(10.dp)
+    val mainShape = RoundedCornerShape(8.dp)
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 62.dp)
             .clip(shape)
-            .background(if (focused) TvColors.Accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .border(2.dp, if (focused) TvColors.Accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), shape)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .border(
+                2.dp,
+                if (focusTarget >= 0) TvColors.Accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                shape,
+            )
+            .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            Modifier
+                .weight(1f)
+                .clip(mainShape)
+                .background(if (focusTarget == 0) TvColors.Accent.copy(alpha = 0.22f) else Color.Transparent)
+                .clickable { onToggle(!enabled) }
+                .onFocusChanged { if (it.isFocused) focusTarget = 0 }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    line.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (enabled) line.baseUrl else "已关闭 · ${line.baseUrl}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
-                line.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                line.baseUrl,
+                if (enabled) "开" else "关",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                color = if (enabled) TvColors.Accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
             )
+            Switch(checked = enabled, onCheckedChange = null)
         }
-        Switch(checked = enabled, onCheckedChange = onToggle)
         Text(
             "删除",
-            color = if (focused) Color.White else MaterialTheme.colorScheme.error,
+            color = if (focusTarget == 1) Color.White else MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (focusTarget == 1) TvColors.Accent else Color.Transparent)
+                .clickable { onClick() }
+                .onFocusChanged { if (it.isFocused) focusTarget = 1 }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
         )
     }
 }
 
-@Composable
 private fun DeleteAllConfirmDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
