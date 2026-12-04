@@ -130,6 +130,7 @@ class ConfluxSource(
             pkg.listRefId?.let { return pkg.listRefSource to it }
         }
         val pair = (ref?.str("source") ?: "custom") to (ref?.str("id") ?: "hgtv-home")
+        ConfluxLog.add("选入口 ${pkg.title}: 存的=${pkg.listRefId ?: "-"} 现算=${pair.second}")
         listRefCache[pkg.id] = pair
         return pair
     }
@@ -227,8 +228,15 @@ class ConfluxSource(
             tabId?.let { put("tab", it) }
             pageElement?.let { put("page", it) }
         }
-        val value = engine.invoke(pkg.id, script, listExt.index, "load", input)
+        ConfluxLog.add("列表 ${pkg.title} ref=${homeRef(pkg, script).str("id")} tab=${tabId ?: "-"} page=$requestedPage token=${pageElement?.toString() ?: "-"}")
+        val value = try {
+            engine.invoke(pkg.id, script, listExt.index, "load", input)
+        } catch (error: Exception) {
+            ConfluxLog.add("失败 ${pkg.title} p$requestedPage ${error.message}")
+            throw error
+        }
         storeNextToken(key, requestedPage, value?.jsonObjectOrNull()?.get("next"))
+        ConfluxLog.add("结果 ${pkg.title} p$requestedPage ${value?.jsonObjectOrNull()?.get("items")?.jsonArrayOrNull()?.size ?: 0} 条 next=${value?.jsonObjectOrNull()?.get("next")?.toString() ?: "无"}")
         return toPagedMovies(line, pkg, value, requestedPage, categories, tokenFor(key, requestedPage + 1) != null)
     }
 

@@ -14,6 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.widthIn
+import com.tvbox.app.conflux.ConfluxLog
 import com.tvbox.app.conflux.ConfluxPackage
 import com.tvbox.app.ui.components.PageSurface
 import com.tvbox.app.ui.theme.TvColors
@@ -42,6 +49,7 @@ import com.tvbox.app.ui.theme.TvColors
 internal fun ConfluxManagerScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
     var subscriptionUrl by remember { mutableStateOf("") }
     var pasteDialogVisible by remember { mutableStateOf(false) }
+    var logDialogVisible by remember { mutableStateOf(false) }
     val packages = state.confluxPackages
 
     if (pasteDialogVisible) {
@@ -50,6 +58,34 @@ internal fun ConfluxManagerScreen(state: TvBoxUiState, actions: TvBoxViewModel) 
             onConfirm = { text ->
                 pasteDialogVisible = false
                 actions.installConfluxFromText(text)
+            },
+        )
+    }
+
+    if (logDialogVisible) {
+        val clipboard = LocalClipboardManager.current
+        val logText = remember(logDialogVisible) { ConfluxLog.dump().ifBlank { "还没有日志，先去首页点一下扩展源再回来。" } }
+        AlertDialog(
+            onDismissRequest = { logDialogVisible = false },
+            title = { Text("扩展运行日志") },
+            text = {
+                Text(
+                    logText,
+                    modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(logText))
+                    logDialogVisible = false
+                }) { Text("复制") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    ConfluxLog.clear()
+                    logDialogVisible = false
+                }) { Text("清空") }
             },
         )
     }
@@ -63,6 +99,7 @@ internal fun ConfluxManagerScreen(state: TvBoxUiState, actions: TvBoxViewModel) 
             ) {
                 Text("Conflux 扩展源", style = MaterialTheme.typography.headlineLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsActionButton("运行日志", { logDialogVisible = true })
                     SettingsActionButton("粘贴 JSON", { pasteDialogVisible = true }, enabled = !state.confluxBusy)
                     SettingsActionButton("从文件安装", { actions.requestConfluxImportFile() }, enabled = !state.confluxBusy)
                     SettingsActionButton("返回", { actions.closeConfluxManager() })

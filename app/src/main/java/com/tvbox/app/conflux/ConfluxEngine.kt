@@ -286,7 +286,11 @@ class ConfluxEngine(private val context: Context) {
                         }
                     }
                 } catch (error: Throwable) {
+                    ConfluxLog.add("HTTP $method $url -> ${error.message ?: "网络请求失败"}")
                     buildJsonObject { put("error", error.message ?: "网络请求失败") }
+                }
+                if (result["error"] == null) {
+                    ConfluxLog.add("HTTP $method ${url.take(90)} -> ${(result["status"] as? JsonPrimitive)?.content ?: "?"}")
                 }
                 postJs("window.__httpResult(${quote(requestId)}, ${quote(result.toString())});")
             }
