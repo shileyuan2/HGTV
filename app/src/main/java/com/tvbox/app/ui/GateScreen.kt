@@ -1,6 +1,8 @@
-package com.tvbox.app.ui
+﻿package com.tvbox.app.ui
 
+import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -30,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
+import kotlin.math.abs
 import java.util.Date
 import java.util.Locale
 import kotlin.random.Random
@@ -40,7 +44,10 @@ import kotlinx.coroutines.delay
  * 全程没有可聚焦控件，遥控器按什么都不响应，真实入口只认方向键口令。
  */
 @Composable
-internal fun GateScreen(onCleanupFinished: () -> Unit = {}) {
+internal fun GateScreen(
+    onCleanupFinished: () -> Unit = {},
+    onDirection: (Int) -> Unit = {},
+) {
     var progress by remember { mutableStateOf(Random.nextDouble(0.32, 0.40)) }
     var finished by remember { mutableStateOf(false) }
     var timeText by remember { mutableStateOf(currentTime()) }
@@ -62,7 +69,37 @@ internal fun GateScreen(onCleanupFinished: () -> Unit = {}) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(GateBackground)) {
+    var swipeX by remember { mutableStateOf(0f) }
+    var swipeY by remember { mutableStateOf(0f) }
+    // 手机没有方向键：手指往哪个方向划，就当成按了一次对应的方向键。
+    Box(
+        Modifier.fillMaxSize().background(GateBackground).pointerInput(onDirection) {
+            detectDragGestures(
+                onDragStart = {
+                    swipeX = 0f
+                    swipeY = 0f
+                },
+                onDrag = { change, amount ->
+                    change.consume()
+                    swipeX += amount.x
+                    swipeY += amount.y
+                },
+                onDragEnd = {
+                    val ax = abs(swipeX)
+                    val ay = abs(swipeY)
+                    if (maxOf(ax, ay) > 60f) {
+                        if (ax > ay) {
+                            onDirection(if (swipeX > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+                        } else {
+                            onDirection(if (swipeY > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP)
+                        }
+                    }
+                    swipeX = 0f
+                    swipeY = 0f
+                },
+            )
+        },
+    ) {
         Text(
             "存储管理",
             Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 38.dp),

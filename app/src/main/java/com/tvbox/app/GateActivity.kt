@@ -1,4 +1,4 @@
-package com.tvbox.app
+﻿package com.tvbox.app
 
 import android.content.Intent
 import android.os.Bundle
@@ -27,7 +27,10 @@ class GateActivity : ComponentActivity() {
         hideSystemBars()
         setContent {
             TVBoxTheme {
-                GateScreen(onCleanupFinished = { finishToDesktop() })
+                GateScreen(
+                    onCleanupFinished = { finishToDesktop() },
+                    onDirection = { keyCode -> feedSecretKey(keyCode) },
+                )
             }
         }
     }
@@ -46,6 +49,13 @@ class GateActivity : ComponentActivity() {
             return true
         }
         if (keyCode !in SECRET_SEQUENCE) return super.onKeyDown(keyCode, event)
+        feedSecretKey(keyCode)
+        return true
+    }
+
+    /** 遥控器方向键和手机滑动手势共用同一套口令计数。 */
+    private fun feedSecretKey(keyCode: Int) {
+        if (keyCode !in SECRET_SEQUENCE) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastInputAt > RESET_TIMEOUT_MS) progress = 0
         lastInputAt = now
@@ -58,7 +68,6 @@ class GateActivity : ComponentActivity() {
         } else {
             progress = if (keyCode == SECRET_SEQUENCE[0]) 1 else 0
         }
-        return true
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
