@@ -55,6 +55,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
@@ -576,6 +578,19 @@ private fun MovieGrid(
     modifier: Modifier = Modifier,
 ) {
     var loadMoreFocused by remember { mutableStateOf(false) }
+    // 滚到末尾自动要下一页：手机上不用专门去点「加载更多」。
+    val latestState = rememberUpdatedState(state)
+    val latestLoadMore = rememberUpdatedState(onLoadMore)
+    LaunchedEffect(Unit) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .collect { last ->
+                val snapshot = latestState.value
+                if (last >= 0 && snapshot.canLoadMore && !snapshot.loadingMore && !snapshot.homeLoadMoreFailed) {
+                    val slots = snapshot.homeItemCount + 3
+                    if (last >= slots - 2) latestLoadMore.value()
+                }
+            }
+    }
     val contextKey = "${state.selectedApiLineId}:${state.homeFeedMode}:${state.selectedParentCategoryId}:${state.selectedCategoryId}"
     var savedContext by rememberSaveable { mutableStateOf(contextKey) }
     LaunchedEffect(contextKey) {

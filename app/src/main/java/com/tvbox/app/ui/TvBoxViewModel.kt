@@ -2155,6 +2155,11 @@ class TvBoxViewModel(
                     result.movies
                 } else {
                     (it.movies + result.movies).distinctBy { movie -> "${movie.apiLineId}-${movie.id}" }
+                }.also { list ->
+                    com.tvbox.app.conflux.ConfluxLog.add(
+                        "界面合并 p${result.page}: 本页${result.movies.size}条 合计${list.size}条 " +
+                            "pageCount=${result.pageCount} total=${result.total}",
+                    )
                 },
                 page = result.page,
                 pageCount = result.pageCount,
