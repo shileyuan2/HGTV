@@ -38,7 +38,9 @@ import com.tvbox.app.ui.TvBoxViewModel
 import com.tvbox.app.ui.TvScreen
 import com.tvbox.app.ui.theme.TVBoxTheme
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -58,6 +60,28 @@ class MainActivity : ComponentActivity() {
 
     /** 最后一次遥控器按键时间，用于 5 分钟无操作回伪装页。 */
     private var lastInteractionAt = SystemClock.elapsedRealtime()
+
+    private val importApiFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        viewModel.consumeVideoApiImportRequest()
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val text = runCatching {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }
+            }.getOrNull()
+            if (text.isNullOrBlank()) {
+                Toast.makeText(this@MainActivity, "文件读不到内容", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val error = viewModel.importVideoApisFromText(text)
+            Toast.makeText(
+                this@MainActivity,
+                error ?: "已导入接口，可在「首页数据源」里选择",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
 
     private val saveApkLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(APK_MIME_TYPE)) { uri ->
         val path = pendingExportApkPath ?: return@registerForActivityResult
@@ -139,6 +163,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (viewModel.state.value.videoApiImportRequested) {
+            viewModel.consumeVideoApiImportRequest()
+            importApiFileLauncher.launch(arrayOf("text/plain", "text/*", "application/octet-stream"))
+        }
         lastInteractionAt = SystemClock.elapsedRealtime()
         viewModel.syncVideoSources()
     }

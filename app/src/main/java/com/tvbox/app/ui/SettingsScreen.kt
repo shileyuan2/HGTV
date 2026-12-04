@@ -72,7 +72,7 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
     if (state.videoApiConfigDialogVisible) {
         PhoneConfigDialog(
             title = "扫码添加视频接口",
-            instructions = "手机扫码后，把要加的接口逐行粘贴进去（名称,地址 或只写地址），一次可以加任意多条。",
+            instructions = "手机扫码后，把要加的接口逐行粘贴进去（名称,地址 或只写地址），一次可以加任意多条。打不开就检查：手机与电视是否同一 Wi-Fi、路由器是否开了 AP 隔离或访客网络。",
             url = state.videoApiConfigServerUrl,
             altUrls = state.videoApiConfigServerUrls,
             savedMessage = state.videoApiConfigSavedMessage,
@@ -138,6 +138,13 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                             "手机扫码",
                             enabled = state.appSettingsLoaded,
                             onClick = actions::openVideoApiConfigDialog,
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            "从文件导入接口",
+                            "U盘 / 本地 txt",
+                            enabled = state.appSettingsLoaded,
+                            onClick = actions::requestVideoApiImportFile,
                         )
                     }
                     SettingsGroup("电视源") {

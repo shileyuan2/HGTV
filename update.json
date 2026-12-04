@@ -1,14 +1,13 @@
 {
-  "versionCode": 10,
-  "versionName": "1.0.9",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.9/apk/hgtv.apk",
+  "versionCode": 11,
+  "versionName": "1.0.10",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.10/apk/hgtv.apk",
   "apkSha256": "cf8baef5a0875b172b42fc415eb7fa1952daee0e3a0b9dbe488b88be2e625f6d",
   "apkSize": 5114363,
   "force": false,
-  "notes": "更新检查失败会显示具体原因；增加 8 条备用更新通道",
+  "notes": "新增从文件导入接口（U盘 txt），扫码连不上也能批量加",
   "changelog": [
-    "检查更新失败时在设置页显示具体错误",
-    "修复残留下载记录导致新版本不弹窗",
-    "新增 fastly/gcore/testingcf jsdelivr、gitmirror、ghps 备用通道"
+    "设置页新增「从文件导入接口」，U 盘放 txt 即可批量导入",
+    "扫码弹窗补充排查提示（同 Wi-Fi、AP 隔离）"
   ]
 }

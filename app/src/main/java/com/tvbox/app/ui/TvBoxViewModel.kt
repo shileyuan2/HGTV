@@ -162,6 +162,7 @@ data class TvBoxUiState(
     val videoApiConfigServerUrls: List<String> = emptyList(),
     val videoApiConfigServerError: String? = null,
     val videoApiConfigSavedMessage: String? = null,
+    val videoApiImportRequested: Boolean = false,
     val appSettingsLoaded: Boolean = false,
     val playbackHealth: PlaybackHealthSnapshot = PlaybackHealthSnapshot(),
 ) {
@@ -1924,6 +1925,22 @@ class TvBoxViewModel(
                         }
                     }
                 }
+        }
+    }
+
+    fun requestVideoApiImportFile() {
+        _state.update { it.copy(videoApiImportRequested = true) }
+    }
+
+    fun consumeVideoApiImportRequest() {
+        _state.update { it.copy(videoApiImportRequested = false) }
+    }
+
+    /** 从 txt 文本批量导入接口，返回错误信息（null 表示成功）。 */
+    fun importVideoApisFromText(text: String): String? {
+        return when (val result = applyCustomVideoApisFromPhone(text)) {
+            is PhoneFormSubmission.Invalid -> result.message
+            else -> null
         }
     }
 
