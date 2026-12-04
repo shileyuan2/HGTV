@@ -1,14 +1,14 @@
 {
-  "versionCode": 47,
-  "versionName": "1.0.46",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.46/apk/hgtv.apk",
-  "apkSha256": "db5d631b402330161ddec7a0083a7a240055f83e5b495373a9bc85f69cb89298",
+  "versionCode": 48,
+  "versionName": "1.0.47",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.47/apk/hgtv.apk",
+  "apkSha256": "ab861811673ca30a9576aad56c54c38100c93a91823231965cfec282071dcfed",
   "apkSize": 5245439,
   "force": false,
-  "notes": "扩展源首页选主入口，改用脚本 next 游标翻页，不再只有 20 部",
+  "notes": "已装的扩展包不再复用旧榜单 ref，首页重新选主列表",
   "changelog": [
-    "扩展源首页入口改为优先 browse/newest/all 主列表，不再落到只出一页的榜单上（黄果原来首页走推荐榜，只出 20 部）",
-    "翻页改用插件返回的 next 游标原样回传，抖音直播这类带 seen 游标的包第 2 页不再报错",
-    "上一页没有 next 就直接判定到底，不再拿伪造页码去请求"
+    "修正 1.0.46 的短路：已装扩展包里存下来的榜单 ref 会被丢弃并重新打分，不用重装扩展包",
+    "首页主列表按 browse/newest/all 优先、榜单降权选择",
+    "翻页沿用插件返回的 next 游标"
   ]
 }
