@@ -1135,7 +1135,7 @@ class TvBoxViewModel(
     }
 
     /** 一键关闭/开启所有内置 CMS 源，和 Conflux 扩展源互不影响。 */
-    fun disableAllBuiltinSources() = setSourceSwitch(false, custom = false)
+
 
     fun setBuiltinSourcesEnabled(enabled: Boolean) = setSourceSwitch(enabled, custom = false)
 
@@ -1176,6 +1176,22 @@ class TvBoxViewModel(
         } else {
             current.appSettings.copy(builtinSourcesEnabled = enabled)
         }
+        applySourceSettings(current, settings)
+    }
+
+    /** 一键关/开整套 CMS：内置和自定义一起，扩展源（Conflux）不受影响。 */
+    fun toggleAllCmsSources() {
+        val current = _state.value
+        val anyEnabled = current.appSettings.builtinSourcesEnabled || current.appSettings.customSourcesEnabled
+        val target = !anyEnabled
+        val settings = current.appSettings.copy(
+            builtinSourcesEnabled = target,
+            customSourcesEnabled = target,
+        )
+        applySourceSettings(current, settings)
+    }
+
+    private fun applySourceSettings(current: TvBoxUiState, settings: AppSettings) {
         if (settings != current.appSettings) saveSettings(settings)
         applyDisabledApiLines(settings)
         val visible = repository.apiLines.filterBySourceSwitches(settings)

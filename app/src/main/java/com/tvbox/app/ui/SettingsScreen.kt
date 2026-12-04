@@ -148,9 +148,13 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                         )
                         SettingsDivider()
                         SettingsRow(
-                            "一键关闭全部内置源",
-                            if (settings.builtinSourcesEnabled) "点一下全关，扩展源不受影响" else "已全部关闭",
-                            onClick = actions::disableAllBuiltinSources,
+                            "一键关闭全部 CMS 源",
+                            when {
+                                !settings.builtinSourcesEnabled && !settings.customSourcesEnabled -> "已全部关闭，点一下恢复"
+                                settings.builtinSourcesEnabled && settings.customSourcesEnabled -> "内置＋自定义一起关，扩展源不受影响"
+                                else -> "部分已关闭，点一下全部关闭"
+                            },
+                            onClick = actions::toggleAllCmsSources,
                         )
                     }
                     SettingsGroup("扩展源（Conflux）") {
