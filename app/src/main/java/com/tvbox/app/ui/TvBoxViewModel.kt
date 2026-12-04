@@ -137,7 +137,8 @@ data class TvBoxUiState(
     val playerEpisodeIndex: Int = 0,
     val playerStartPositionMs: Long = 0L,
     val playerCanSkipIntro: Boolean = false,
-    val playerSpeed: Float = 1f,
+    // 所有影片、所有设备默认 2 倍速，进播放器即生效；播放中仍可随时切换。
+    val playerSpeed: Float = 2f,
     val playerPlayWhenReady: Boolean = true,
     val liveChannels: List<LiveChannel> = emptyList(),
     val liveChannelIndex: Int = 0,
