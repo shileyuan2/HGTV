@@ -49,6 +49,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -101,9 +106,29 @@ fun PlayerScreen(
         activity?.window?.attributes?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
     }
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
-            playWhenReady = true
+        // 采集站的切片常带防盗链：默认 UA 是 ExoPlayer，很多站直接 403。
+        // 这里统一换成浏览器 UA，并按分片域名补 Referer；再给分片加载多几次重试，
+        // 单片偶尔丢一段的场景就不用整条线路重来了。
+        val baseFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(BROWSER_USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(12_000)
+            .setReadTimeoutMs(12_000)
+        val resolvingFactory = ResolvingDataSource.Factory(baseFactory) { dataSpec: DataSpec ->
+            val host = dataSpec.uri.host.orEmpty()
+            dataSpec.withRequestHeaders(
+                buildMap {
+                    put("User-Agent", BROWSER_USER_AGENT)
+                    if (host.isNotBlank()) put("Referer", "https://$host/")
+                },
+            )
         }
+        val mediaSourceFactory = DefaultMediaSourceFactory(resolvingFactory)
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(SEGMENT_RETRY_COUNT))
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
+            .apply { playWhenReady = true }
     }
     val session = rememberPlaybackSession()
     var loadedState by remember { mutableStateOf(state) }
@@ -1175,6 +1200,9 @@ private class PlayerRemoteKeyState {
     }
 }
 
+private const val SEGMENT_RETRY_COUNT = 4
+private const val BROWSER_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 12; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 private const val MAX_SAME_SOURCE_RETRIES = 2
 private const val SAME_SOURCE_RETRY_DELAY_MS = 1_200L
 private const val DOUBLE_TAP_SEEK_MS = 10_000L
