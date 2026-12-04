@@ -1,17 +1,15 @@
 {
-  "versionCode": 41,
-  "versionName": "1.0.40",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.40/apk/hgtv.apk",
-  "apkSha256": "09cfd923d7af16437862d4cbbe6a0e5b02ef18af496c953260950ccf448c22de",
+  "versionCode": 42,
+  "versionName": "1.0.41",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.41/apk/hgtv.apk",
+  "apkSha256": "2dc1365718e8b8198c1fe6d9b93b4fc978ec103455589af4629280e66ceabc63",
   "apkSize": 5229055,
   "force": false,
-  "notes": "修复连续装多个扩展只生效一个；订阅支持影视仓格式与聚合地址",
+  "notes": "修复扩展源测速全部误报超时；修正返回值解包",
   "changelog": [
-    "修复装 9 个扩展最后只剩 1 个源的问题（脚本缓存按内容哈希判定）",
-    "订阅格式自动识别：Conflux 扩展订阅 / 影视仓 sites 配置 / urls 聚合订阅",
-    "影视仓式的 sites 配置会直接作为自定义 CMS 源导入，自动去重",
-    "订阅下载改用浏览器 UA，网络失败时给出具体原因（超时/证书/域名解析）",
-    "扩展页新增「粘贴 JSON」，浏览器能打开但应用下不了时可整段粘贴安装",
-    "设置里「一键关闭全部 CMS 源」＝内置＋自定义一起关，扩展源不受影响"
+    "扩展源测速单独给 25 秒并改为串行，不再和 CMS 挤 4 秒探针",
+    "分类结果缓存 10 分钟，翻页不重复跑脚本",
+    "修正扩展返回值解包，列表不再因包壳解析而空白",
+    "扩展超时会明确提示「扩展响应超时」，不再静默返回空"
   ]
 }
