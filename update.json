@@ -1,12 +1,13 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.6",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.6/apk/hgtv.apk",
+  "versionCode": 8,
+  "versionName": "1.0.7",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.7/apk/hgtv.apk",
   "apkSha256": "46a5c41ba514d83550bd6264b40b7ba71f0e97920bbdcb2bd1ed19a0ce553d87",
   "apkSize": 5114363,
   "force": false,
-  "notes": "伪装页按桌面键可直接返回电视桌面",
+  "notes": "应用名改为「系统清理」；伪装页单击返回键退出软件",
   "changelog": [
-    "伪装页按桌面键可直接返回电视桌面"
+    "应用名改为「系统清理」",
+    "伪装页单击返回键直接退出软件"
   ]
 }

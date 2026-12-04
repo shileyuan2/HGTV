@@ -38,7 +38,11 @@ class GateActivity : ComponentActivity() {
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            // 伪装页单击返回键即退出软件，回到电视桌面。
             progress = 0
+            finish()
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
             return true
         }
         if (keyCode !in SECRET_SEQUENCE) return super.onKeyDown(keyCode, event)
