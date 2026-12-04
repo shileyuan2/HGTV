@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +47,7 @@ import com.tvbox.app.ui.theme.TvColors
 @Composable
 internal fun CustomVideoSourceManager(state: TvBoxUiState, actions: TvBoxViewModel) {
     val lines = state.appSettings.customVideoApiLines
+    val disabledIds = state.appSettings.disabledApiLineIds.toSet()
     var pendingDelete by remember { mutableStateOf<CustomVideoApiLine?>(null) }
     var clearAllConfirm by remember { mutableStateOf(false) }
     val firstRowFocus = remember { FocusRequester() }
@@ -92,7 +94,7 @@ internal fun CustomVideoSourceManager(state: TvBoxUiState, actions: TvBoxViewMod
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "共 ${lines.size} 条。选中一条按 OK 即可删除，删掉的源首页和搜索都不会再出现。",
+                "共 ${lines.size} 条。右侧开关单独关掉某一条，它不参与首页和搜索；选中条目按 OK 删除。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -107,6 +109,8 @@ internal fun CustomVideoSourceManager(state: TvBoxUiState, actions: TvBoxViewMod
                     items(lines, key = { it.id }) { line ->
                         CustomSourceRow(
                             line = line,
+                            enabled = line.id !in disabledIds,
+                            onToggle = { enabled -> actions.setApiLineEnabled(line.id, enabled) },
                             modifier = if (line.id == lines.first().id) Modifier.focusRequester(firstRowFocus) else Modifier,
                             onClick = { pendingDelete = line },
                         )
@@ -118,7 +122,13 @@ internal fun CustomVideoSourceManager(state: TvBoxUiState, actions: TvBoxViewMod
 }
 
 @Composable
-private fun CustomSourceRow(line: CustomVideoApiLine, modifier: Modifier, onClick: () -> Unit) {
+private fun CustomSourceRow(
+    line: CustomVideoApiLine,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     Row(
@@ -150,6 +160,7 @@ private fun CustomSourceRow(line: CustomVideoApiLine, modifier: Modifier, onClic
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Switch(checked = enabled, onCheckedChange = onToggle)
         Text(
             "删除",
             color = if (focused) Color.White else MaterialTheme.colorScheme.error,

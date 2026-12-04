@@ -1169,8 +1169,9 @@ class TvBoxViewModel(
     /** 只保留开关打开的数据源：自定义那组看 customSourcesEnabled，内置那组看 builtinSourcesEnabled。 */
     private fun List<ApiLine>.filterBySourceSwitches(settings: AppSettings): List<ApiLine> {
         val customIds = settings.customVideoApiLines.map { it.id }.toSet()
+        val disabledIds = settings.disabledApiLineIds.toSet()
         return filter { line ->
-            when {
+            line.id !in disabledIds && when {
                 line.id.startsWith("conflux:") -> settings.confluxSourcesEnabled
                 line.id in customIds -> settings.customSourcesEnabled
                 else -> settings.builtinSourcesEnabled
@@ -1207,6 +1208,35 @@ class TvBoxViewModel(
 
     fun setCustomSourcesEnabled(enabled: Boolean) = setSourceSwitch(enabled, custom = true)
 
+    /** 单独关掉/打开某一条数据源，只影响这一条。 */
+    fun setApiLineEnabled(id: String, enabled: Boolean) {
+        if (id.isBlank()) return
+        val current = _state.value
+        val disabled = current.appSettings.disabledApiLineIds
+        val next = if (enabled) disabled - id else (disabled + id).distinct()
+        if (next == disabled) return
+        val settings = current.appSettings.copy(disabledApiLineIds = next)
+        saveSettings(settings)
+        applyDisabledApiLines(settings)
+        val visible = repository.apiLines.filterBySourceSwitches(settings)
+        val keep = current.selectedApiLineId.takeIf { lineId -> visible.any { it.id == lineId } }
+        val nextLine = keep ?: visible.firstOrNull()?.id.orEmpty()
+        val changed = nextLine != current.selectedApiLineId
+        _state.update {
+            it.copy(
+                appSettings = settings,
+                apiLines = visible,
+                selectedApiLineId = nextLine,
+                categories = if (changed) emptyList() else it.categories,
+                movies = if (changed) emptyList() else it.movies,
+                page = if (changed) 1 else it.page,
+                pageCount = if (changed) 1 else it.pageCount,
+                total = if (changed) 0 else it.total,
+            )
+        }
+        if (changed && visible.isNotEmpty()) refreshHome()
+    }
+
     /** 给某条线路点星/取消星：收藏的线路在首页数据源列表里排到最前面。 */
     fun toggleFavoriteApiLine(id: String) {
         if (id.isBlank()) return
@@ -1224,7 +1254,7 @@ class TvBoxViewModel(
         val customIds = settings.customVideoApiLines.map { it.id }.toSet()
         val disabled = repository.apiLines
             .filter { line ->
-                when {
+                line.id in settings.disabledApiLineIds || when {
                     line.id.startsWith("conflux:") -> !settings.confluxSourcesEnabled
                     line.id in customIds -> !settings.customSourcesEnabled
                     else -> !settings.builtinSourcesEnabled

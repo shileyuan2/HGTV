@@ -45,6 +45,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             customSourcesEnabled = prefs.getBoolean(KEY_CUSTOM_SOURCES_ENABLED, true),
             confluxSourcesEnabled = prefs.getBoolean(KEY_CONFLUX_SOURCES_ENABLED, true),
             favoriteApiLineIds = readFavoriteApiLineIds(),
+            disabledApiLineIds = readStringList(KEY_DISABLED_API_LINE_IDS),
             tvSources = runCatching {
                 json.decodeFromString<TvSourceSettings>(prefs.getString(KEY_TV_SOURCES, "{}").orEmpty())
             }.getOrDefault(TvSourceSettings()),
@@ -57,6 +58,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             customSourcesEnabled = raw.customSourcesEnabled,
             confluxSourcesEnabled = raw.confluxSourcesEnabled,
             favoriteApiLineIds = raw.favoriteApiLineIds,
+            disabledApiLineIds = raw.disabledApiLineIds,
             tvSources = raw.tvSources,
         )
         saveSettings(sanitized)
@@ -72,6 +74,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putBoolean(KEY_CUSTOM_SOURCES_ENABLED, settings.customSourcesEnabled)
             .putBoolean(KEY_CONFLUX_SOURCES_ENABLED, settings.confluxSourcesEnabled)
             .putString(KEY_FAVORITE_API_LINE_IDS, json.encodeToString(settings.favoriteApiLineIds))
+            .putString(KEY_DISABLED_API_LINE_IDS, json.encodeToString(settings.disabledApiLineIds))
             .putString(KEY_THEME, settings.theme.storageKey)
             .putString(KEY_FONT_SCALE, settings.fontScale.storageKey)
             .putString(KEY_AI_PROVIDER_ID, settings.aiProviderId)
@@ -88,6 +91,11 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_TV_SOURCES, json.encodeToString(settings.tvSources))
             .apply()
         settings
+    }
+
+    private fun readStringList(key: String): List<String> {
+        val raw = prefs.getString(key, "[]").orEmpty()
+        return runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
     }
 
     private fun readFavoriteApiLineIds(): List<String> {
@@ -123,6 +131,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_CUSTOM_SOURCES_ENABLED = "custom_sources_enabled"
         const val KEY_CONFLUX_SOURCES_ENABLED = "conflux_sources_enabled"
         const val KEY_FAVORITE_API_LINE_IDS = "favorite_api_line_ids"
+        const val KEY_DISABLED_API_LINE_IDS = "disabled_api_line_ids"
         const val KEY_THEME = "theme"
         const val KEY_FONT_SCALE = "font_scale"
         const val KEY_AI_PROVIDER_ID = "ai_provider_id"

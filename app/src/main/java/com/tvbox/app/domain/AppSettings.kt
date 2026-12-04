@@ -10,6 +10,8 @@ data class AppSettings(
     val customSourcesEnabled: Boolean = true,
     val confluxSourcesEnabled: Boolean = true,
     val favoriteApiLineIds: List<String> = emptyList(),
+    /** 被单独关掉的数据源 id，只影响这一条，不影响整组。 */
+    val disabledApiLineIds: List<String> = emptyList(),
     val theme: TvTheme = TvTheme.Cinema,
     val fontScale: TvFontScale = TvFontScale.Normal,
     val aiProviderId: String = AiProviders.default.id,
