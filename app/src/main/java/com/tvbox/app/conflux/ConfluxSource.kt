@@ -35,6 +35,8 @@ class ConfluxSource(
 
     fun packages(): List<ConfluxPackage> = store.packages()
 
+    fun fetchText(url: String): String = store.fetchText(url)
+
     suspend fun installJson(raw: String, onProgress: (String) -> Unit = {}): Pair<Int, String?> =
         store.installFromSubscriptionJson(raw, engine, onProgress)
 
