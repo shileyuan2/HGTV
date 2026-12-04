@@ -1,14 +1,13 @@
 {
-  "versionCode": 48,
-  "versionName": "1.0.47",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.47/apk/hgtv.apk",
-  "apkSha256": "ab861811673ca30a9576aad56c54c38100c93a91823231965cfec282071dcfed",
+  "versionCode": 49,
+  "versionName": "1.0.48",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.48/apk/hgtv.apk",
+  "apkSha256": "4ea00dee7cb28f5928bdf58fd76b84f9fd92c96daaac700137f3cb02427e938e",
   "apkSize": 5245439,
   "force": false,
-  "notes": "已装的扩展包不再复用旧榜单 ref，首页重新选主列表",
+  "notes": "扩展管理页新增运行日志面板，可复制排查",
   "changelog": [
-    "修正 1.0.46 的短路：已装扩展包里存下来的榜单 ref 会被丢弃并重新打分，不用重装扩展包",
-    "首页主列表按 browse/newest/all 优先、榜单降权选择",
-    "翻页沿用插件返回的 next 游标"
+    "扩展管理页右上角新增「运行日志」，记录选入口、分页参数、HTTP 状态、返回条数与 next",
+    "日志可一键复制，出问题直接贴出来定位"
   ]
 }
