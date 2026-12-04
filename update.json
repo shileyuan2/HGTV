@@ -2,7 +2,7 @@
   "versionCode": 9,
   "versionName": "1.0.8",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.8/apk/hgtv.apk",
-  "apkSha256": "5be1ee6815c0acc2d4fb621c48c1c7b0d251f64ab4e445cb3d7ce4f08472650f",
+  "apkSha256": "b972f7aabd1f9f7aeb47433740ca784a429df2c8fa352898ddcc21216413ee02",
   "apkSize": 5114363,
   "force": false,
   "notes": "扫码批量添加视频接口（不限条数），修复手机打不开页面",
