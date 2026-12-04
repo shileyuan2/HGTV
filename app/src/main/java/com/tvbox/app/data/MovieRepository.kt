@@ -42,6 +42,9 @@ interface MovieRepository {
     val apiLines: List<ApiLine>
     fun updateCustomApiLines(customApiLines: List<ApiLine>)
     fun replaceDefaultApiLines(defaultApiLines: List<ApiLine>) = Unit
+
+    /** 被用户开关关掉的数据源：不参与首页、搜索、详情多源匹配。 */
+    fun setDisabledApiLines(ids: Set<String>) = Unit
     suspend fun getCategories(apiLineId: String): List<Category>
     suspend fun getMovies(apiLineId: String, page: Int, typeId: Int? = null, keyword: String? = null): PagedMovies
     suspend fun getHomeCatalogMovies(apiLineId: String, page: Int): PagedMovies =
@@ -82,6 +85,7 @@ class DefaultMovieRepository(
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) : MovieRepository {
     @Volatile private var customApiLines: List<ApiLine> = emptyList()
+    @Volatile private var disabledApiLineIds: Set<String> = emptySet()
     @Volatile private var defaultApiLines: List<ApiLine> = builtInApiLines
     private val categoriesCache = TimedLruCache<List<Category>>(maxEntries = 24)
     private val moviesCache = TimedLruCache<PagedMovies>(maxEntries = 80)
@@ -93,6 +97,10 @@ class DefaultMovieRepository(
 
     override fun replaceDefaultApiLines(defaultApiLines: List<ApiLine>) {
         if (defaultApiLines.isNotEmpty()) this.defaultApiLines = defaultApiLines.toList()
+    }
+
+    override fun setDisabledApiLines(ids: Set<String>) {
+        disabledApiLineIds = ids.toSet()
     }
 
     override fun updateCustomApiLines(customApiLines: List<ApiLine>) {
@@ -507,7 +515,8 @@ class DefaultMovieRepository(
     }
 
     private fun prioritizedLines(primaryLineId: String, includeCoolingDown: Boolean = false): List<ApiLine> {
-        val lines = apiLines
+        // 开关关闭的数据源整体排除，避免搜索/详情还去请求它。
+        val lines = apiLines.filterNot { it.id in disabledApiLineIds }
         val primary = lines.firstOrNull { it.id == primaryLineId } ?: lines.firstOrNull() ?: return emptyList()
         return buildList {
             add(primary)

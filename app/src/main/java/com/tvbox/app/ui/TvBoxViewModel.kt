@@ -231,6 +231,7 @@ class TvBoxViewModel(
                 .getOrDefault(AppSettings())
             videoSourceCatalogRepository?.loadCachedSources()?.let(repository::replaceDefaultApiLines)
             repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
+            applyDisabledApiLines(settings)
             val availableApiLines = repository.apiLines.filterBySourceSwitches(settings)
             val selectedApiLineId = settings.homeApiLineId
                 .takeIf { apiLineId -> availableApiLines.any { it.id == apiLineId } }
@@ -923,6 +924,18 @@ class TvBoxViewModel(
 
     fun setCustomSourcesEnabled(enabled: Boolean) = setSourceSwitch(enabled, custom = true)
 
+    /** 把“被关掉”的线路 id 告诉仓储层，让搜索与详情多源匹配也跳过它们。 */
+    private fun applyDisabledApiLines(settings: AppSettings) {
+        val customIds = settings.customVideoApiLines.map { it.id }.toSet()
+        val disabled = repository.apiLines
+            .filter { line ->
+                if (line.id in customIds) !settings.customSourcesEnabled else !settings.builtinSourcesEnabled
+            }
+            .map { it.id }
+            .toSet()
+        repository.setDisabledApiLines(disabled)
+    }
+
     private fun setSourceSwitch(enabled: Boolean, custom: Boolean) {
         val current = _state.value
         val settings = if (custom) {
@@ -931,6 +944,7 @@ class TvBoxViewModel(
             current.appSettings.copy(builtinSourcesEnabled = enabled)
         }
         if (settings != current.appSettings) saveSettings(settings)
+        applyDisabledApiLines(settings)
         val visible = repository.apiLines.filterBySourceSwitches(settings)
         val keep = current.selectedApiLineId.takeIf { id -> visible.any { it.id == id } }
         val next = keep ?: visible.firstOrNull()?.id.orEmpty()
@@ -2036,6 +2050,7 @@ class TvBoxViewModel(
         )
         saveSettings(settings)
         repository.updateCustomApiLines(settings.customVideoApiLines.toApiLines())
+        applyDisabledApiLines(settings)
         _state.update {
             it.copy(
                 apiLines = repository.apiLines.filterBySourceSwitches(settings),

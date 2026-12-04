@@ -1,11 +1,11 @@
 {
-  "versionCode": 12,
-  "versionName": "1.0.11",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.11/apk/hgtv.apk",
+  "versionCode": 13,
+  "versionName": "1.0.12",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.12/apk/hgtv.apk",
   "apkSha256": "cd8722201183f47a6ab41f6d2bd1d00c7173c1e520d63365c82db26f26899979",
   "apkSize": 5130747,
   "force": false,
-  "notes": "数据源开关、首页一键切换源、确定键暂停/下键唤出控制栏、固定签名可覆盖升级",
+  "notes": "关闭数据源后，搜索与详情不再请求它",
   "changelog": [
     "设置页新增「从文件导入接口」，U 盘放 txt 即可批量导入",
     "扫码弹窗补充排查提示（同 Wi-Fi、AP 隔离）"
