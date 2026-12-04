@@ -253,19 +253,41 @@ class ConfluxEngine(private val context: Context) {
                 return
             }
             val options = runCatching { json.parseToJsonElement(optionsJson).jsonObject }.getOrNull() ?: JsonObject(emptyMap())
+            // 插件普遍用 options.query 传分页/筛选参数，宿主必须自己拼到 URL 上，否则每页拿到的都是第一页。
+            val requestUrl = buildString {
+                append(url)
+                val query = options["query"]?.let { element -> runCatching { element.jsonObject }.getOrNull() }
+                if (query != null && query.isNotEmpty()) {
+                    append(if (url.contains('?')) '&' else '?')
+                    val parts = mutableListOf<String>()
+                    query.entries.forEach { (key, value) ->
+                        val encodedKey = java.net.URLEncoder.encode(key, "UTF-8")
+                        val items = runCatching { value.jsonArray }.getOrNull()
+                            ?.map { (it as? JsonPrimitive)?.content ?: it.toString() }
+                            ?: listOf((value as? JsonPrimitive)?.content ?: value.toString())
+                        items.forEach { text ->
+                            parts += "$encodedKey=" + java.net.URLEncoder.encode(text, "UTF-8")
+                        }
+                    }
+                    append(parts.joinToString("&"))
+                }
+            }
             val headers = options["headers"]?.let { element ->
                 runCatching { element.jsonObject.entries }.getOrNull()
             }
             val timeoutMs = options["timeoutMs"]?.let { (it as? JsonPrimitive)?.intOrNull }?.coerceIn(3_000, 30_000) ?: 20_000
             httpExecutor.execute {
                 val result = try {
-                    val builder = Request.Builder().url(url)
+                    val builder = Request.Builder().url(requestUrl)
                     headers?.forEach { (name, value) ->
                         val text = (value as? JsonPrimitive)?.content ?: return@forEach
                         runCatching { builder.header(name, text) }
                     }
                     val request = when (method) {
-                        "POST" -> builder.post((body ?: "").toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+                        "POST" -> builder.post(
+                            (body ?: options["body"]?.let { if (it is JsonPrimitive) it.content else it.toString() } ?: "")
+                                .toRequestBody("application/json; charset=utf-8".toMediaType()),
+                        ).build()
                         else -> builder.get().build()
                     }
                     val client = httpClient.newBuilder()
@@ -286,11 +308,11 @@ class ConfluxEngine(private val context: Context) {
                         }
                     }
                 } catch (error: Throwable) {
-                    ConfluxLog.add("HTTP $method $url -> ${error.message ?: "网络请求失败"}")
+                    ConfluxLog.add("HTTP $method $requestUrl -> ${error.message ?: "网络请求失败"}")
                     buildJsonObject { put("error", error.message ?: "网络请求失败") }
                 }
                 if (result["error"] == null) {
-                    ConfluxLog.add("HTTP $method ${url.take(90)} -> ${(result["status"] as? JsonPrimitive)?.content ?: "?"}")
+                    ConfluxLog.add("HTTP $method ${requestUrl.take(120)} -> ${(result["status"] as? JsonPrimitive)?.content ?: "?"}")
                 }
                 postJs("window.__httpResult(${quote(requestId)}, ${quote(result.toString())});")
             }
