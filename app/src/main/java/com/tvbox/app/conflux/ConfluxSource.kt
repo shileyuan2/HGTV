@@ -55,6 +55,36 @@ class ConfluxSource(
         store.packages().firstOrNull { confluxLineId(it.id) == apiLineId }
 
     private val categoryCache = ConcurrentHashMap<String, Pair<Long, List<Category>>>()
+    private val listRefCache = ConcurrentHashMap<String, Pair<String, String>>()
+
+    /**
+     * 列表/分类必须用包自己声明的 ref，写死别的值脚本会直接 return {items:[]}。
+     * 老版本装上的包没有这个字段，就现场解析一次补上。
+     */
+    private suspend fun listRefFor(pkg: ConfluxPackage, script: String): Pair<String, String> {
+        pkg.listRefId?.let { return pkg.listRefSource to it }
+        listRefCache[pkg.id]?.let { return it }
+        val widgets = engine.describe(script)
+            ?.get("extensions")?.jsonArrayOrNull()
+            ?.mapNotNull { it.jsonObjectOrNull() }
+            ?.filter { it.str("type") == "widget" }
+            .orEmpty()
+        fun refOf(obj: JsonObject?): JsonObject? = obj?.get("ref")?.jsonObjectOrNull()
+        val chosen = widgets.firstOrNull { it.str("headerIntent") == "list" && refOf(it)?.str("id") != null }
+            ?: widgets.firstOrNull { refOf(it)?.str("id") != null }
+        val ref = refOf(chosen)
+        val pair = (ref?.str("source") ?: "custom") to (ref?.str("id") ?: "hgtv-home")
+        listRefCache[pkg.id] = pair
+        return pair
+    }
+
+    private suspend fun homeRef(pkg: ConfluxPackage, script: String): JsonObject {
+        val (source, id) = listRefFor(pkg, script)
+        return buildJsonObject {
+            put("source", source)
+            put("id", id)
+        }
+    }
 
     suspend fun categories(apiLineId: String): List<Category> {
         val cached = categoryCache[apiLineId]
@@ -68,13 +98,14 @@ class ConfluxSource(
         val pkg = packageFor(apiLineId) ?: return emptyList()
         val listExt = pkg.extensions.firstOrNull { it.type == "list" } ?: return emptyList()
         val script = store.readScript(pkg) ?: return emptyList()
+        val ref = homeRef(pkg, script)
         val result = engine.invoke(
             packageId = pkg.id,
             script = script,
             extensionIndex = listExt.index,
             method = "tabs",
             input = buildJsonObject {
-                put("ref", homeRef())
+                put("ref", ref)
                 put("params", JsonObject(emptyMap()))
             },
         )?.jsonObjectOrNull() ?: return emptyList()
@@ -122,7 +153,7 @@ class ConfluxSource(
             ?: throw IllegalStateException("这个扩展没有列表能力")
         val tabId = typeId?.let { tabRawIds[it] ?: categories.firstOrNull { c -> c.id == it }?.name }
         val input = buildJsonObject {
-            put("ref", homeRef())
+            put("ref", homeRef(pkg, script))
             put("params", JsonObject(emptyMap()))
             tabId?.let { put("tab", it) }
             pageElement?.let { put("page", it) }
@@ -244,11 +275,6 @@ class ConfluxSource(
             description = str("overview") ?: str("description") ?: "",
             playSources = playSources,
         )
-    }
-
-    private fun homeRef(): JsonObject = buildJsonObject {
-        put("source", "custom")
-        put("id", "hgtv-home")
     }
 
     private fun JsonElement.jsonObjectOrNull(): JsonObject? = runCatching { jsonObject }.getOrNull()

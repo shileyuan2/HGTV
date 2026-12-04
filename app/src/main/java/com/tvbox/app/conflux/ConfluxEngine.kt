@@ -366,7 +366,11 @@ class ConfluxEngine(private val context: Context) {
     var p = window.__pkg;
     if (!p) return JSON.stringify(null);
     var exts = (p.extensions || []).map(function (e, i) {
-      return { index: i, type: e.type, id: e.id, title: e.title, style: e.style || null };
+      return {
+        index: i, type: e.type, id: e.id, title: e.title, style: e.style || null,
+        headerIntent: e.headerIntent || null,
+        ref: (e.ref && e.ref.id) ? { source: e.ref.source || 'custom', id: e.ref.id } : null
+      };
     });
     return JSON.stringify({
       id: p.id,

@@ -20,10 +20,13 @@ import java.util.concurrent.TimeUnit
 @Serializable
 data class ConfluxExtensionInfo(
     val index: Int,
-    val type: String,
+    val type: String = "",
     val id: String = "",
     val title: String = "",
     val style: String? = null,
+    val headerIntent: String? = null,
+    val refId: String? = null,
+    val refSource: String? = null,
 )
 
 @Serializable
@@ -45,6 +48,15 @@ data class ConfluxPackage(
     val canList: Boolean get() = extensions.any { it.type == "list" }
     val canDetail: Boolean get() = extensions.any { it.type == "detail" }
     val canPlay: Boolean get() = extensions.any { it.type == "playback" }
+
+    /** 列表/分类请求必须用包自己声明的 ref，写死别的值脚本会直接返回空。 */
+    val listRefId: String?
+        get() = (extensions.firstOrNull { it.type == "widget" && it.headerIntent == "list" && !it.refId.isNullOrBlank() }
+            ?: extensions.firstOrNull { it.type == "widget" && !it.refId.isNullOrBlank() })?.refId
+
+    val listRefSource: String
+        get() = (extensions.firstOrNull { it.type == "widget" && it.headerIntent == "list" && !it.refId.isNullOrBlank() }
+            ?: extensions.firstOrNull { it.type == "widget" && !it.refId.isNullOrBlank() })?.refSource ?: "custom"
 }
 
 /** Conflux 扩展包的安装、启用与脚本落盘。 */
@@ -129,6 +141,13 @@ class ConfluxStore(context: Context) {
                         id = obj.str("id").orEmpty(),
                         title = obj.str("title").orEmpty(),
                         style = obj.str("style"),
+                        headerIntent = obj.str("headerIntent"),
+                        refId = obj["ref"]?.let { ref ->
+                            runCatching { ref.jsonObject.str("id") }.getOrNull()
+                        },
+                        refSource = obj["ref"]?.let { ref ->
+                            runCatching { ref.jsonObject.str("source") }.getOrNull()
+                        },
                     )
                 }.getOrNull()
             }.orEmpty()
