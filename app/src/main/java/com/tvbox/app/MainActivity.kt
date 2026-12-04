@@ -373,7 +373,6 @@ private class TvBoxViewModelFactory(
             appUpdateRepository = DefaultAppUpdateRepository(activity.applicationContext),
             videoSourceCatalogRepository = videoSourceCatalogRepository(activity.applicationContext),
             appSettingsRepository = SharedAppSettingsRepository(activity.applicationContext),
-            parseApiRepository = com.tvbox.app.data.SharedParseApiRepository(activity.applicationContext),
             playbackHealthRepository = SharedPlaybackHealthRepository(activity.applicationContext),
             historyRepository = SharedHistoryRepository(activity.applicationContext),
         ) as T
