@@ -23,6 +23,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -262,8 +263,8 @@ class ConfluxEngine(private val context: Context) {
                     val parts = mutableListOf<String>()
                     query.entries.forEach { (key, value) ->
                         val encodedKey = java.net.URLEncoder.encode(key, "UTF-8")
-                        val items = runCatching { value.jsonArray }.getOrNull()
-                            ?.map { (it as? JsonPrimitive)?.content ?: it.toString() }
+                        val items: List<String> = runCatching { value.jsonArray }.getOrNull()
+                            ?.map { element -> (element as? JsonPrimitive)?.content ?: element.toString() }
                             ?: listOf((value as? JsonPrimitive)?.content ?: value.toString())
                         items.forEach { text ->
                             parts += "$encodedKey=" + java.net.URLEncoder.encode(text, "UTF-8")
