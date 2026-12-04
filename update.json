@@ -1,15 +1,14 @@
 {
-  "versionCode": 42,
-  "versionName": "1.0.41",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.41/apk/hgtv.apk",
-  "apkSha256": "2dc1365718e8b8198c1fe6d9b93b4fc978ec103455589af4629280e66ceabc63",
+  "versionCode": 43,
+  "versionName": "1.0.42",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.42/apk/hgtv.apk",
+  "apkSha256": "2a72a236cd4208068df9a750d14ab7cd156f99be5ee0cddc09563435d3087421",
   "apkSize": 5229055,
   "force": false,
-  "notes": "修复扩展源测速全部误报超时；修正返回值解包",
+  "notes": "去掉假 html.load，黑桃/磁力熊改用自带解析器；测速显示失败原因",
   "changelog": [
-    "扩展源测速单独给 25 秒并改为串行，不再和 CMS 挤 4 秒探针",
-    "分类结果缓存 10 分钟，翻页不重复跑脚本",
-    "修正扩展返回值解包，列表不再因包壳解析而空白",
-    "扩展超时会明确提示「扩展响应超时」，不再静默返回空"
+    "不再提供假的 ctx.html.load，网页解析型扩展改用脚本自带解析器",
+    "测速失败时直接显示脚本返回的原文，便于定位",
+    "超时提示带上具体秒数"
   ]
 }
