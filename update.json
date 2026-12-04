@@ -1,14 +1,14 @@
 {
-  "versionCode": 23,
-  "versionName": "1.0.22",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.22/apk/hgtv.apk",
-  "apkSha256": "e738f4b22423271ba35b2c89168f9876fda1be356b17d0635f89b1ec18e9ea20",
+  "versionCode": 25,
+  "versionName": "1.0.24",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.24/apk/hgtv.apk",
+  "apkSha256": "1e0465ddb9dab65f85728d0ca87dbba1faa15690185dd8a64e460def117f0644",
   "apkSize": 5163515,
   "force": false,
-  "notes": "首页数据源可点星收藏，收藏线路排序优先；移除解析播放",
+  "notes": "默认播放速度改为 2 倍；首页下滑后按返回先回顶部",
   "changelog": [
-    "首页数据源切换列表每条线路前新增★按钮，点一下即收藏，再点取消",
-    "收藏的线路下次打开排序自动置顶，测速结果只在各分组内部排序",
-    "删除上一版的「解析播放」入口与解析接口管理"
+    "所有影片、所有设备进入播放器默认 2 倍速，播放中仍可切换",
+    "首页往下翻后按返回键先回到顶部，再按一次才退出应用",
+    "首页数据源星标收藏保持上一版效果"
   ]
 }
