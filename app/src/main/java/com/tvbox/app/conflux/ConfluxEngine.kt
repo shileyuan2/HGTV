@@ -58,6 +58,7 @@ class ConfluxEngine(private val context: Context) {
     private var webView: WebView? = null
     private var pageReady: CompletableDeferred<Unit>? = null
     private var loadedPackageId: String? = null
+    private var loadedScriptHash: Int? = null
     private var pageLoadingPackageId: String? = null
 
     /** 解析脚本里的 definePackage，拿到包描述，不保留运行时。 */
@@ -106,11 +107,13 @@ class ConfluxEngine(private val context: Context) {
     private suspend fun ensureLoaded(packageId: String, script: String) {
         val view = ensureWebView()
         pageReady?.await()
-        if (loadedPackageId == packageId && pageLoadingPackageId == packageId) return
+        // 同一个包名但脚本变了（比如连续 describe 不同包）必须重新注入，否则会读到上一个包的 definePackage。
+        if (loadedPackageId == packageId && loadedScriptHash == script.hashCode()) return
         // 换包：重新注入脚本，清掉上一个包的全局状态。
         evalJs("window.__pkg = null; window.__pending = {}; window.__settings = {};")
         evalJs("(function(){ try { $script\n } catch (e) { console && console.error && console.error('load fail: ' + e); } })();")
         loadedPackageId = packageId
+        loadedScriptHash = script.hashCode()
         pageLoadingPackageId = packageId
         if (view.url == null) return
     }
