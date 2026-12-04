@@ -203,6 +203,11 @@ fun PlayerScreen(
         }
     }
 
+    // 同一条线路的原地重连计数：切片 403/超时这类抖动，重连一次往往就能接着播。
+    var retryKey by remember { mutableStateOf<String?>(null) }
+    var retryCount by remember { mutableIntStateOf(0) }
+    val retryHandler = remember { Handler(Looper.getMainLooper()) }
+
     val handlePlaybackIssue = issue@ { issueType: PlaybackIssueType, switchPrefix: String, finalPrefix: String, message: String ->
         val currentState = actions.state.value
         if (!isCurrentPlayback() || (!session.canPlay && issueType != PlaybackIssueType.Error)) return@issue
@@ -262,7 +267,31 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (player.playerError != error) return
-                val message = error.localizedMessage ?: "播放失败"
+                val stateNow = actions.state.value
+                val key = "${stateNow.currentPlaybackKey()}#${stateNow.playerSourceIndex}"
+                if (key != retryKey) {
+                    retryKey = key
+                    retryCount = 0
+                }
+                // 先原地重连：多数“Source error”是某个切片过期/超时，重新 prepare 就能续播，
+                // 比直接换线更不容易打断观看，也不丢进度。
+                if (session.canPlay && retryCount < MAX_SAME_SOURCE_RETRIES) {
+                    retryCount += 1
+                    val resumeMs = player.currentPosition.coerceAtLeast(0L)
+                    playbackIssue = null
+                    playbackNotice = "当前线路读取失败，正在原地重连（$retryCount/$MAX_SAME_SOURCE_RETRIES）"
+                    retryHandler.postDelayed({
+                        if (!isCurrentPlayback()) return@postDelayed
+                        runCatching {
+                            player.seekTo(resumeMs)
+                            player.prepare()
+                            player.play()
+                        }
+                    }, SAME_SOURCE_RETRY_DELAY_MS)
+                    return
+                }
+                val message = friendlyPlaybackError(error.localizedMessage ?: "播放失败")
+                retryCount = 0
                 handlePlaybackIssue(
                     PlaybackIssueType.Error,
                     "播放管家：当前线路播放失败",
@@ -336,6 +365,7 @@ fun PlayerScreen(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) retryCount = 0
                 if (!isCurrentPlayback() || player.playbackState != playbackState) return
                 val currentState = actions.state.value
                 when (playbackState) {
@@ -601,6 +631,7 @@ fun PlayerScreen(
 
     DisposableEffect(touchHandler, player, activity, initialScreenBrightness) {
         onDispose {
+            retryHandler.removeCallbacksAndMessages(null)
             touchGesture.longPressRunnable?.let(touchHandler::removeCallbacks)
             touchGesture.singleTapRunnable?.let(touchHandler::removeCallbacks)
             touchGesture.longPressRunnable = null
@@ -1144,6 +1175,8 @@ private class PlayerRemoteKeyState {
     }
 }
 
+private const val MAX_SAME_SOURCE_RETRIES = 2
+private const val SAME_SOURCE_RETRY_DELAY_MS = 1_200L
 private const val DOUBLE_TAP_SEEK_MS = 10_000L
 private const val REMOTE_SEEK_STEP_MS = 10_000L
 private const val REMOTE_SEEK_REPEAT_INTERVAL_MS = 150L
@@ -1154,6 +1187,23 @@ private const val DEFAULT_SYSTEM_BRIGHTNESS = 128
 private const val MAX_SYSTEM_BRIGHTNESS = 255f
 private const val PORTRAIT_VIDEO_ASPECT_RATIO_MAX = 0.8f
 private const val LANDSCAPE_VIDEO_ASPECT_RATIO_MIN = 1.1f
+/** 把 ExoPlayer 的英文错误翻成能看懂的原因，别让用户只看到 Source error。 */
+private fun friendlyPlaybackError(raw: String): String {
+    val text = raw.trim()
+    return when {
+        text.contains("Source error", ignoreCase = true) -> "当前线路的播放地址读取失败（切片过期或被源站限制）"
+        text.contains("timed out", ignoreCase = true) || text.contains("timeout", ignoreCase = true) ->
+            "当前线路响应超时"
+        text.contains("403", ignoreCase = true) || text.contains("Forbidden", ignoreCase = true) ->
+            "当前线路被源站拒绝访问（403）"
+        text.contains("404", ignoreCase = true) || text.contains("Not Found", ignoreCase = true) ->
+            "当前线路的地址已失效（404）"
+        text.contains("Decoder", ignoreCase = true) -> "解码失败（视频编码不受支持）"
+        text.isEmpty() -> "播放失败"
+        else -> text
+    }
+}
+
 private fun PlaybackAgentDecision.toPlaybackNotice(prefix: String): String {
     val sourceName = nextSourceName
     return if (sourceName.isNullOrBlank()) {

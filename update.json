@@ -1,11 +1,11 @@
 {
-  "versionCode": 15,
-  "versionName": "1.0.14",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.14/apk/hgtv.apk",
+  "versionCode": 16,
+  "versionName": "1.0.15",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.15/apk/hgtv.apk",
   "apkSha256": "f85e2e7a3714eb099c94f68d32f7bd2755d9d7c2365a775f2aa9ee91d9af38a6",
   "apkSize": 5147131,
   "force": false,
-  "notes": "屏蔽赌场/色情广告片、自定义源可逐条删除、清理页走完自动退出",
+  "notes": "播放中断先原地重连再换线，错误文案翻成中文",
   "changelog": [
     "设置页新增「从文件导入接口」，U 盘放 txt 即可批量导入",
     "扫码弹窗补充排查提示（同 Wi-Fi、AP 隔离）"
