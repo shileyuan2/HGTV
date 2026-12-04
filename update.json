@@ -2,8 +2,8 @@
   "versionCode": 15,
   "versionName": "1.0.14",
   "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.14/apk/hgtv.apk",
-  "apkSha256": "e43e9ab28478225ea482417c6dc2c1a533a017d2eefd349490f89c4bd411739f",
-  "apkSize": 5130747,
+  "apkSha256": "f85e2e7a3714eb099c94f68d32f7bd2755d9d7c2365a775f2aa9ee91d9af38a6",
+  "apkSize": 5147131,
   "force": false,
   "notes": "屏蔽赌场/色情广告片、自定义源可逐条删除、清理页走完自动退出",
   "changelog": [
