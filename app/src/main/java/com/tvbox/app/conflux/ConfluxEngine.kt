@@ -87,7 +87,14 @@ class ConfluxEngine(private val context: Context) {
                 val args = "window.__cfInvoke(${quote(callId)}, $extensionIndex, ${quote(method)}, ${quote(input.toString())});"
                 evalJs(args)
             }
-            withTimeoutOrNull(45_000) { deferred.await() }
+            val raw = withTimeoutOrNull(45_000) { deferred.await() }
+                ?: throw IllegalStateException("扩展响应超时")
+            val wrapper = runCatching { raw.jsonObject }.getOrNull() ?: return@withLock raw
+            val ok = (wrapper["ok"] as? JsonPrimitive)?.booleanOrNull
+            if (ok == false) {
+                throw IllegalStateException((wrapper["message"] as? JsonPrimitive)?.content ?: "扩展执行失败")
+            }
+            wrapper["value"] ?: JsonNull
         } finally {
             pendingCalls.remove(callId)
         }

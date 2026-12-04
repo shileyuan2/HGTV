@@ -1,4 +1,4 @@
-package com.tvbox.app.data
+﻿package com.tvbox.app.data
 
 import com.tvbox.app.domain.ApiLine
 import com.tvbox.app.domain.Category
@@ -53,29 +53,42 @@ internal fun MovieRepository.probeHomeSources(
     monotonicMillis: () -> Long = { System.nanoTime() / 1_000_000L },
 ): Flow<HomeSourceProbe> = channelFlow {
     val semaphore = Semaphore(6)
-    for (line in lines.distinctBy { it.id }) {
+    val (confluxLines, cmsLines) = lines.distinctBy { it.id }
+        .partition { it.id.startsWith("conflux:") }
+    for (line in cmsLines) {
         launch {
-            val result = semaphore.withPermit {
-                val started = monotonicMillis()
-                try {
-                    val page = withTimeoutOrNull(sourceTimeoutMs) { probeHomeCatalog(line.id) }
-                    when {
-                        page == null -> HomeSourceProbe(line.id, HomeSourceProbeStatus.Timeout)
-                        page.movies.isEmpty() -> HomeSourceProbe(line.id, HomeSourceProbeStatus.Empty)
-                        else -> HomeSourceProbe(
-                            line.id, HomeSourceProbeStatus.Available,
-                            (monotonicMillis() - started).coerceAtLeast(0),
-                        )
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    HomeSourceProbe(line.id, HomeSourceProbeStatus.Failed)
-                }
-            }
+            val result = semaphore.withPermit { probeLine(line, sourceTimeoutMs, monotonicMillis) }
             send(result)
         }
+    }
+    // 扩展源共用同一个 JS 运行时，本身是串行的，只能一条条测，否则排队时间全算进超时里。
+    for (line in confluxLines) {
+        send(probeLine(line, CONFLUX_SOURCE_TIMEOUT_MS, monotonicMillis))
+    }
+}
+
+private suspend fun MovieRepository.probeLine(
+    line: ApiLine,
+    timeoutMs: Long,
+    monotonicMillis: () -> Long,
+): HomeSourceProbe {
+    val started = monotonicMillis()
+    val page = try {
+        withTimeoutOrNull(timeoutMs) { probeHomeCatalog(line.id) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        return HomeSourceProbe(line.id, HomeSourceProbeStatus.Failed)
+    }
+    return when {
+        page == null -> HomeSourceProbe(line.id, HomeSourceProbeStatus.Timeout)
+        page.movies.isEmpty() -> HomeSourceProbe(line.id, HomeSourceProbeStatus.Empty)
+        else -> HomeSourceProbe(
+            line.id, HomeSourceProbeStatus.Available,
+            (monotonicMillis() - started).coerceAtLeast(0),
+        )
     }
 }
 
 private const val HOME_SOURCE_TIMEOUT_MS = 4_000L
+private const val CONFLUX_SOURCE_TIMEOUT_MS = 25_000L

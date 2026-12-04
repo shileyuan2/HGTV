@@ -54,7 +54,17 @@ class ConfluxSource(
     fun packageFor(apiLineId: String): ConfluxPackage? =
         store.packages().firstOrNull { confluxLineId(it.id) == apiLineId }
 
+    private val categoryCache = ConcurrentHashMap<String, Pair<Long, List<Category>>>()
+
     suspend fun categories(apiLineId: String): List<Category> {
+        val cached = categoryCache[apiLineId]
+        if (cached != null && System.currentTimeMillis() - cached.first < 10 * 60_000L) return cached.second
+        val loaded = loadCategories(apiLineId)
+        if (loaded.isNotEmpty()) categoryCache[apiLineId] = System.currentTimeMillis() to loaded
+        return loaded
+    }
+
+    private suspend fun loadCategories(apiLineId: String): List<Category> {
         val pkg = packageFor(apiLineId) ?: return emptyList()
         val listExt = pkg.extensions.firstOrNull { it.type == "list" } ?: return emptyList()
         val script = store.readScript(pkg) ?: return emptyList()
