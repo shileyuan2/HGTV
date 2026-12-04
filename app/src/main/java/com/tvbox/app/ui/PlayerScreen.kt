@@ -585,8 +585,18 @@ fun PlayerScreen(
             ViewConfiguration.getLongPressTimeout().toLong(),
         )
     }
+    // 手机上点一下画面＝暂停/继续，同时把控制栏带出来，返回键就露出来了。
     val showPlaybackStatusByTap = {
-        controlsVisible = !controlsVisible
+        if (player.playWhenReady) {
+            bufferMonitor.onPaused()
+            session.pause(player)
+            seekGesturePrompt = "暂停"
+        } else {
+            session.play(player)
+            seekGesturePrompt = "播放"
+        }
+        seekGesturePromptNonce++
+        controlsVisible = true
         controlsInteraction++
     }
     val togglePlaybackByGesture = {
@@ -988,6 +998,7 @@ fun PlayerScreen(
                 },
                 onCycleSpeed = { cyclePlaybackSpeed(); controlsInteraction++ },
                 onVideoScale = { mode -> actions.updateVideoScaleMode(mode); controlsInteraction++ },
+                onClose = { actions.goBack() },
                 onSeek = { position ->
                     bufferMonitor.onSeekStarted(System.currentTimeMillis())
                     player.seekTo(position)

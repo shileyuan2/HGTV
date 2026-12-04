@@ -591,12 +591,20 @@ private fun MovieGrid(
     val defaultHome = state.appSettings.theme == TvTheme.Default
     val showFeedTitle = defaultHome && !feedUnavailable && state.homeItemCount > 0
     val itemOffset = listOf(recent.isNotEmpty(), state.homeNotice != null, showFeedTitle).count { it }
-    val gridGap = if (defaultHome) 16.dp else 18.dp
+    // 竖屏手机一行至少两张，别让一张海报占满整行。
+    val narrowHome = contentWidth < 480.dp
+    val gridGap = when {
+        narrowHome -> 10.dp
+        defaultHome -> 16.dp
+        else -> 18.dp
+    }
     val minPosterWidth = TvLayout.PosterGridMinWidth
-    val posterSlots = ((contentWidth + gridGap) / (minPosterWidth * 0.9f + gridGap)).toInt().coerceIn(1, 6)
+    val posterSlots = ((contentWidth + gridGap) / (minPosterWidth * 0.9f + gridGap)).toInt()
+        .coerceIn(if (narrowHome) 2 else 1, 6)
     val columns = if (defaultHome) GridCells.Fixed(posterSlots) else GridCells.Adaptive(minPosterWidth)
     val resumeGap = if (defaultHome) 16.dp else 12.dp
-    val resumeSlots = ((contentWidth + resumeGap) / (144.dp + resumeGap)).toInt().coerceIn(1, 4)
+    val resumeSlots = ((contentWidth + resumeGap) / (144.dp + resumeGap)).toInt()
+        .coerceIn(if (narrowHome) 2 else 1, 4)
     val resumeWidth = if (defaultHome) (contentWidth - resumeGap * (resumeSlots - 1)) / resumeSlots else 220.dp
     val focusItems = recent.map { "continue:${it.apiLineId}:${it.movieId}" to 0 } +
         if (state.isShowingDoubanHot) state.doubanHotMovies.mapIndexed { index, item -> "douban:${item.doubanId}" to index + itemOffset }
