@@ -100,6 +100,11 @@ data class TvBoxUiState(
     val selectedApiLineId: String = "",
     val homeSourcePicker: HomeSourcePickerState? = null,
     val customSourceManagerVisible: Boolean = false,
+    val confluxManagerVisible: Boolean = false,
+    val confluxPackages: List<com.tvbox.app.conflux.ConfluxPackage> = emptyList(),
+    val confluxBusy: Boolean = false,
+    val confluxMessage: String? = null,
+    val confluxImportRequested: Boolean = false,
     val categories: List<Category> = emptyList(),
     val homeFeedMode: HomeFeedMode = HomeFeedMode.DoubanHot,
     val selectedParentCategoryId: Int? = null,
@@ -195,6 +200,7 @@ class TvBoxViewModel(
     private val videoSourceCatalogRepository: VideoSourceCatalogRepository? = null,
     private val playbackHealthRepository: PlaybackHealthRepository = DefaultPlaybackHealthRepositoryPlaceholder(),
     private val historyRepository: HistoryRepository,
+    private val confluxSource: com.tvbox.app.conflux.ConfluxSource? = null,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(TvBoxUiState())
@@ -399,6 +405,100 @@ class TvBoxViewModel(
 
     fun closeCustomSourceManager() {
         _state.update { it.copy(customSourceManagerVisible = false) }
+    }
+
+    // ---- Conflux 扩展源管理 ----
+
+    fun openConfluxManager() {
+        _state.update { it.copy(confluxManagerVisible = true, confluxPackages = confluxSource?.packages().orEmpty()) }
+    }
+
+    fun closeConfluxManager() {
+        _state.update { it.copy(confluxManagerVisible = false, confluxMessage = null, confluxBusy = false) }
+    }
+
+    fun requestConfluxImportFile() {
+        _state.update { it.copy(confluxImportRequested = true) }
+    }
+
+    fun consumeConfluxImportRequest() {
+        _state.update { it.copy(confluxImportRequested = false) }
+    }
+
+    fun installConfluxFromText(raw: String) {
+        val source = confluxSource ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(confluxBusy = true, confluxMessage = "正在安装扩展…") }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    source.installJson(raw) { step ->
+                        _state.update { it.copy(confluxMessage = step) }
+                    }
+                }.getOrElse { 0 to (it.message ?: "安装失败") }
+            }
+            finishConfluxInstall(result.first, result.second)
+        }
+    }
+
+    fun installConfluxFromUrl(url: String) {
+        val source = confluxSource ?: return
+        if (url.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(confluxBusy = true, confluxMessage = "正在读取订阅…") }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    source.installUrl(url.trim()) { step ->
+                        _state.update { it.copy(confluxMessage = step) }
+                    }
+                }.getOrElse { 0 to (it.message ?: "安装失败") }
+            }
+            finishConfluxInstall(result.first, result.second)
+        }
+    }
+
+    private fun finishConfluxInstall(success: Int, error: String?) {
+        val message = when {
+            success > 0 && error == null -> "已安装 $success 个扩展"
+            success > 0 -> "已安装 $success 个，另有失败：$error"
+            else -> error ?: "没有安装任何扩展"
+        }
+        _state.update {
+            it.copy(
+                confluxBusy = false,
+                confluxMessage = message,
+                confluxPackages = confluxSource?.packages().orEmpty(),
+            )
+        }
+        refreshApiLinesAfterConfluxChange()
+    }
+
+    fun setConfluxPackageEnabled(packageId: String, enabled: Boolean) {
+        confluxSource?.setPackageEnabled(packageId, enabled)
+        _state.update { it.copy(confluxPackages = confluxSource?.packages().orEmpty()) }
+        refreshApiLinesAfterConfluxChange()
+    }
+
+    fun removeConfluxPackage(packageId: String) {
+        confluxSource?.removePackage(packageId)
+        _state.update { it.copy(confluxPackages = confluxSource?.packages().orEmpty()) }
+        refreshApiLinesAfterConfluxChange()
+    }
+
+    private fun refreshApiLinesAfterConfluxChange() {
+        val settings = _state.value.appSettings
+        applyDisabledApiLines(settings)
+        val visible = repository.apiLines.filterBySourceSwitches(settings)
+        val keep = _state.value.selectedApiLineId.takeIf { id -> visible.any { it.id == id } }
+        val next = keep ?: visible.firstOrNull()?.id.orEmpty()
+        val changed = next != _state.value.selectedApiLineId
+        _state.update {
+            it.copy(
+                apiLines = visible,
+                selectedApiLineId = next,
+                categories = if (changed) emptyList() else it.categories,
+                movies = if (changed) emptyList() else it.movies,
+            )
+        }
     }
 
     /** 删除一条扫码/文件加进来的自定义视频源，删掉首页与搜索都不再出现。 */
@@ -1004,9 +1104,38 @@ class TvBoxViewModel(
     private fun List<ApiLine>.filterBySourceSwitches(settings: AppSettings): List<ApiLine> {
         val customIds = settings.customVideoApiLines.map { it.id }.toSet()
         return filter { line ->
-            if (line.id in customIds) settings.customSourcesEnabled else settings.builtinSourcesEnabled
+            when {
+                line.id.startsWith("conflux:") -> settings.confluxSourcesEnabled
+                line.id in customIds -> settings.customSourcesEnabled
+                else -> settings.builtinSourcesEnabled
+            }
         }
     }
+
+    fun setConfluxSourcesEnabled(enabled: Boolean) {
+        val current = _state.value
+        val settings = current.appSettings.copy(confluxSourcesEnabled = enabled)
+        if (settings == current.appSettings) return
+        saveSettings(settings)
+        applyDisabledApiLines(settings)
+        val visible = repository.apiLines.filterBySourceSwitches(settings)
+        val keep = current.selectedApiLineId.takeIf { id -> visible.any { it.id == id } }
+        val next = keep ?: visible.firstOrNull()?.id.orEmpty()
+        val changed = next != current.selectedApiLineId
+        _state.update {
+            it.copy(
+                appSettings = settings,
+                apiLines = visible,
+                selectedApiLineId = next,
+                categories = if (changed) emptyList() else it.categories,
+                movies = if (changed) emptyList() else it.movies,
+            )
+        }
+        if (changed) refreshHome()
+    }
+
+    /** 一键关闭/开启所有内置 CMS 源，和 Conflux 扩展源互不影响。 */
+    fun disableAllBuiltinSources() = setSourceSwitch(false, custom = false)
 
     fun setBuiltinSourcesEnabled(enabled: Boolean) = setSourceSwitch(enabled, custom = false)
 
@@ -1029,7 +1158,11 @@ class TvBoxViewModel(
         val customIds = settings.customVideoApiLines.map { it.id }.toSet()
         val disabled = repository.apiLines
             .filter { line ->
-                if (line.id in customIds) !settings.customSourcesEnabled else !settings.builtinSourcesEnabled
+                when {
+                    line.id.startsWith("conflux:") -> !settings.confluxSourcesEnabled
+                    line.id in customIds -> !settings.customSourcesEnabled
+                    else -> !settings.builtinSourcesEnabled
+                }
             }
             .map { it.id }
             .toSet()
@@ -1260,6 +1393,23 @@ class TvBoxViewModel(
     }
 
     fun openPlayer(sourceIndex: Int, episodeIndex: Int, startPositionMs: Long = 0L) {
+        val movie = _state.value.detailMovie
+        val episode = movie?.playSources?.getOrNull(sourceIndex)?.episodes?.getOrNull(episodeIndex)
+        if (movie != null && episode != null && episode.url.isBlank()) {
+            // Conflux 扩展源的播放地址要按集现取，取到再进播放器。
+            viewModelScope.launch {
+                val prepared = withContext(Dispatchers.IO) {
+                    runCatching { repository.prepareEpisode(movie, sourceIndex, episodeIndex) }.getOrNull()
+                }
+                if (prepared != null) _state.update { it.copy(detailMovie = prepared) }
+                openPlayerNow(sourceIndex, episodeIndex, startPositionMs)
+            }
+            return
+        }
+        openPlayerNow(sourceIndex, episodeIndex, startPositionMs)
+    }
+
+    private fun openPlayerNow(sourceIndex: Int, episodeIndex: Int, startPositionMs: Long = 0L) {
         stopHistoryRecovery()
         _state.update { state ->
             val movie = state.detailMovie
@@ -1704,7 +1854,9 @@ class TvBoxViewModel(
                 true
             }
             TvScreen.Settings -> {
-                if (current.customSourceManagerVisible) {
+                if (current.confluxManagerVisible) {
+                    _state.update { it.copy(confluxManagerVisible = false) }
+                } else if (current.customSourceManagerVisible) {
                     _state.update { it.copy(customSourceManagerVisible = false) }
                 } else if (current.tvSourceEditor != null) backTvSourceEditor()
                 else _state.update { it.copy(screen = current.settingsReturnScreen, settingsReturnScreen = TvScreen.Home) }
@@ -1754,6 +1906,16 @@ class TvBoxViewModel(
 
     fun syncPlayerEpisode(episodeIndex: Int) {
         val current = _state.value
+        val movie = current.detailMovie
+        val episode = movie?.playSources?.getOrNull(current.playerSourceIndex)?.episodes?.getOrNull(episodeIndex)
+        if (movie != null && episode != null && episode.url.isBlank()) {
+            viewModelScope.launch {
+                val prepared = withContext(Dispatchers.IO) {
+                    runCatching { repository.prepareEpisode(movie, current.playerSourceIndex, episodeIndex) }.getOrNull()
+                }
+                if (prepared != null) _state.update { it.copy(detailMovie = prepared) }
+            }
+        }
         if (episodeIndex != current.playerEpisodeIndex &&
             current.detailMovie?.playSources?.getOrNull(current.playerSourceIndex)?.episodes?.getOrNull(episodeIndex) != null
         ) stopHistoryRecovery()

@@ -64,6 +64,23 @@ class MainActivity : ComponentActivity() {
     /** 最后一次遥控器按键时间，用于 5 分钟无操作回伪装页。 */
     private var lastInteractionAt = SystemClock.elapsedRealtime()
 
+    private val importConfluxFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        viewModel.consumeConfluxImportRequest()
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val text = runCatching {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }
+            }.getOrNull()
+            if (text.isNullOrBlank()) {
+                Toast.makeText(this@MainActivity, "文件读不到内容", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            viewModel.installConfluxFromText(text)
+        }
+    }
+
     private val importApiFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         viewModel.consumeVideoApiImportRequest()
         if (uri == null) return@registerForActivityResult
@@ -170,6 +187,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (viewModel.state.value.confluxImportRequested) {
+            viewModel.consumeConfluxImportRequest()
+            importConfluxFileLauncher.launch(arrayOf("application/json", "text/plain", "text/*", "application/octet-stream"))
+        }
         if (viewModel.state.value.videoApiImportRequested) {
             viewModel.consumeVideoApiImportRequest()
             importApiFileLauncher.launch(arrayOf("text/plain", "text/*", "application/octet-stream"))
@@ -372,9 +393,13 @@ private class TvBoxViewModelFactory(
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        val confluxStore = com.tvbox.app.conflux.ConfluxStore(activity.applicationContext)
+        val confluxEngine = com.tvbox.app.conflux.ConfluxEngine(activity.applicationContext)
+        val confluxSource = com.tvbox.app.conflux.ConfluxSource(confluxStore, confluxEngine)
         return TvBoxViewModel(
             initialDeviceMode = activity.detectDeviceMode(),
-            repository = DefaultMovieRepository(),
+            repository = DefaultMovieRepository(conflux = confluxSource),
+            confluxSource = confluxSource,
             doubanHotRepository = DefaultDoubanHotRepository(
                 cache = InMemoryDoubanHotCache(),
             ),

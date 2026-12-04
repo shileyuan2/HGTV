@@ -43,6 +43,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             customVideoApiLines = readCustomVideoApiLines(),
             builtinSourcesEnabled = prefs.getBoolean(KEY_BUILTIN_SOURCES_ENABLED, true),
             customSourcesEnabled = prefs.getBoolean(KEY_CUSTOM_SOURCES_ENABLED, true),
+            confluxSourcesEnabled = prefs.getBoolean(KEY_CONFLUX_SOURCES_ENABLED, true),
             favoriteApiLineIds = readFavoriteApiLineIds(),
             tvSources = runCatching {
                 json.decodeFromString<TvSourceSettings>(prefs.getString(KEY_TV_SOURCES, "{}").orEmpty())
@@ -54,6 +55,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             customVideoApiLines = raw.customVideoApiLines,
             builtinSourcesEnabled = raw.builtinSourcesEnabled,
             customSourcesEnabled = raw.customSourcesEnabled,
+            confluxSourcesEnabled = raw.confluxSourcesEnabled,
             favoriteApiLineIds = raw.favoriteApiLineIds,
             tvSources = raw.tvSources,
         )
@@ -68,6 +70,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_CUSTOM_VIDEO_API_LINES, json.encodeToString(settings.customVideoApiLines))
             .putBoolean(KEY_BUILTIN_SOURCES_ENABLED, settings.builtinSourcesEnabled)
             .putBoolean(KEY_CUSTOM_SOURCES_ENABLED, settings.customSourcesEnabled)
+            .putBoolean(KEY_CONFLUX_SOURCES_ENABLED, settings.confluxSourcesEnabled)
             .putString(KEY_FAVORITE_API_LINE_IDS, json.encodeToString(settings.favoriteApiLineIds))
             .putString(KEY_THEME, settings.theme.storageKey)
             .putString(KEY_FONT_SCALE, settings.fontScale.storageKey)
@@ -118,6 +121,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_CUSTOM_VIDEO_API_LINES = "custom_video_api_lines"
         const val KEY_BUILTIN_SOURCES_ENABLED = "builtin_sources_enabled"
         const val KEY_CUSTOM_SOURCES_ENABLED = "custom_sources_enabled"
+        const val KEY_CONFLUX_SOURCES_ENABLED = "conflux_sources_enabled"
         const val KEY_FAVORITE_API_LINE_IDS = "favorite_api_line_ids"
         const val KEY_THEME = "theme"
         const val KEY_FONT_SCALE = "font_scale"

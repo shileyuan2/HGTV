@@ -1,4 +1,4 @@
-package com.tvbox.app.ui
+﻿package com.tvbox.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -82,6 +82,11 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
         )
     }
 
+    if (state.confluxManagerVisible) {
+        ConfluxManagerScreen(state, actions)
+        return
+    }
+
     if (state.customSourceManagerVisible) {
         CustomVideoSourceManager(state, actions)
         return
@@ -140,6 +145,26 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                             "内置源数量",
                             "${state.apiLines.count { line -> settings.customVideoApiLines.none { it.id == line.id } }} 个",
                             onClick = {},
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            "一键关闭全部内置源",
+                            if (settings.builtinSourcesEnabled) "点一下全关，扩展源不受影响" else "已全部关闭",
+                            onClick = actions::disableAllBuiltinSources,
+                        )
+                    }
+                    SettingsGroup("扩展源（Conflux）") {
+                        SettingsSwitchRow(
+                            "启用扩展源",
+                            settings.confluxSourcesEnabled,
+                            actions::setConfluxSourcesEnabled,
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            "管理扩展源",
+                            "${state.confluxPackages.size} 个 · 订阅 / 开关 / 删除",
+                            enabled = state.appSettingsLoaded,
+                            onClick = actions::openConfluxManager,
                         )
                     }
                     SettingsGroup("自定义数据源") {

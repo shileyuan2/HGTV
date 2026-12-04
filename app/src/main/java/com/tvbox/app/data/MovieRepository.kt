@@ -56,6 +56,9 @@ interface MovieRepository {
     suspend fun getDetail(apiLineId: String, id: Int): Movie?
     suspend fun getResumeDetail(apiLineId: String, id: Int): Movie? = getDetail(apiLineId, id)
 
+    /** Conflux 扩展源的播放地址是按集现取的；其他源原样返回。 */
+    suspend fun prepareEpisode(movie: Movie, sourceIndex: Int, episodeIndex: Int): Movie = movie
+
     fun findResumeSources(item: WatchHistoryItem): Flow<Movie> = flow {
         val apiLineId = item.playedApiLineId ?: item.apiLineId
         val movieId = item.playedMovieId ?: item.movieId
@@ -83,6 +86,7 @@ class DefaultMovieRepository(
     private val builtInApiLines: List<ApiLine> = ApiLines.defaults,
     private val apiFactory: (String) -> MacCmsApi = MacCmsNetwork::api,
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val conflux: com.tvbox.app.conflux.ConfluxSource? = null,
 ) : MovieRepository {
     @Volatile private var customApiLines: List<ApiLine> = emptyList()
     @Volatile private var disabledApiLineIds: Set<String> = emptySet()
@@ -93,7 +97,7 @@ class DefaultMovieRepository(
     private val sourceHealth = SourceHealthTracker(nowMs)
 
     override val apiLines: List<ApiLine>
-        get() = (defaultApiLines + customApiLines).distinctBy { it.id }
+        get() = (defaultApiLines + customApiLines + conflux?.apiLines().orEmpty()).distinctBy { it.id }
 
     override fun replaceDefaultApiLines(defaultApiLines: List<ApiLine>) {
         if (defaultApiLines.isNotEmpty()) this.defaultApiLines = defaultApiLines.toList()
@@ -112,6 +116,9 @@ class DefaultMovieRepository(
     }
 
     override suspend fun getCategories(apiLineId: String): List<Category> = withContext(Dispatchers.IO) {
+        conflux?.takeIf { it.handles(apiLineId) }?.let { source ->
+            return@withContext runCatching { source.categories(apiLineId) }.getOrDefault(emptyList())
+        }
         val line = requireLine(apiLineId)
         val key = "categories:${line.cacheIdentity}"
         categoriesCache.get(key, nowMs())?.let { return@withContext it }
@@ -475,6 +482,21 @@ class DefaultMovieRepository(
             .filter { it.isLetterOrDigit() }
     }
 
+    override suspend fun prepareEpisode(movie: Movie, sourceIndex: Int, episodeIndex: Int): Movie {
+        val source = conflux?.takeIf { it.handles(movie.apiLineId) } ?: return movie
+        val url = runCatching { source.resolveEpisode(movie.apiLineId, movie, episodeIndex) }.getOrNull()
+            ?: return movie
+        return movie.copy(
+            playSources = movie.playSources.mapIndexed { index, play ->
+                if (index != sourceIndex) play else play.copy(
+                    episodes = play.episodes.mapIndexed { epIndex, episode ->
+                        if (epIndex == episodeIndex) episode.copy(url = url) else episode
+                    },
+                )
+            },
+        )
+    }
+
     private suspend fun loadMovies(
         line: ApiLine,
         page: Int,
@@ -484,6 +506,9 @@ class DefaultMovieRepository(
         bypassCache: Boolean = false,
     ): PagedMovies {
         val normalizedKeyword = keyword?.trim().orEmpty()
+        conflux?.takeIf { it.handles(line.id) }?.let { source ->
+            return source.movies(line.id, page.coerceAtLeast(1), typeId, normalizedKeyword.takeIf { it.isNotBlank() })
+        }
         val key = "movies:${line.cacheIdentity}:${page.coerceAtLeast(1)}:${typeId ?: "all"}:$normalizedKeyword"
         if (!bypassCache) {
             moviesCache.get(key, nowMs())
@@ -504,6 +529,9 @@ class DefaultMovieRepository(
 
     private suspend fun loadPrimaryDetail(apiLineId: String, id: Int, bypassCache: Boolean = false): Movie? {
         val line = requireLine(apiLineId)
+        conflux?.takeIf { it.handles(line.id) }?.let { source ->
+            return runCatching { source.detail(line.id, id) }.getOrNull()
+        }
         val key = "detail:${line.cacheIdentity}:$id"
         if (!bypassCache) detailsCache.get(key, nowMs())?.let { return it }
         val detail = withFallback(line) { api ->
