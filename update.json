@@ -1,14 +1,16 @@
 {
-  "versionCode": 55,
-  "versionName": "1.0.54",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.54/apk/hgtv.apk",
-  "apkSha256": "b39ee5e9c0c5a3dc8c32a986fa3f409649483587aefc8853bfdf829732b65638",
-  "apkSize": 5245439,
+  "versionCode": 56,
+  "versionName": "1.0.55",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.55/apk/hgtv.apk",
+  "apkSha256": "cc94a8be840437ee787021451d1d7ad6196ecc92b12a15d5ec1dba0e9bc554e9",
+  "apkSize": 5261823,
   "force": false,
-  "notes": "播放中插广告屏蔽：识别并剔除非正片目录、被 discontinuity 包裹的贴片分片，播放前提示已屏蔽条数",
+  "notes": "广告过滤强化：四重判据 + 安全阀，设置页可开关",
   "changelog": [
-    "新增：播放时自动屏蔽插入正片中的贴片广告（澳门葡京类），播放前顶部提示「本片已屏蔽 N 条广告（M 秒）」",
-    "原理：转码系统把另一部片子的切片拼进 m3u8，用 EXT-X-DISCONTINUITY 包住且目录不同；在数据源层剔除这些分片，播放器时间轴保持连续，进度条/续播不受影响",
-    "仅处理点播流（含 EXT-X-ENDLIST），直播流不动；宁可漏检不误删正片"
+    "广告识别升级为四重判据：转码注入标记（# ppvod-ad-injected）、广告词库、分片文件名（ad0.ts/gg_01.ts/preroll.mp4）、整组跨目录",
+    "新增安全阀：若过滤会删掉超过四成正片内容，整条清单原样放过，宁漏不误删",
+    "加密流保护：删掉的广告组若带密钥/字节范围标签一并清除，不影响后续正片解密",
+    "播放前顶部提示「本片已屏蔽 N 条广告（M 秒）」，命中记录写入扩展日志",
+    "设置页新增「过滤源内广告」开关，默认开启"
   ]
 }
