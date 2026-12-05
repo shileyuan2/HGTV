@@ -131,6 +131,12 @@ internal fun SettingsScreen(state: TvBoxUiState, actions: TvBoxViewModel) {
                             settings.playbackAgentAutoSwitchEnabled,
                             actions::updatePlaybackAgentAutoSwitch,
                         )
+                        SettingsDivider()
+                        SettingsSwitchRow(
+                            "过滤源内广告",
+                            settings.adFilterEnabled,
+                            actions::updateAdFilter,
+                        )
                     }
                 },
                 right = {

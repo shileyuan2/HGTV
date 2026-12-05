@@ -1330,6 +1330,13 @@ class TvBoxViewModel(
         _state.update { it.copy(appSettings = settings) }
     }
 
+    fun updateAdFilter(enabled: Boolean) {
+        if (_state.value.appSettings.adFilterEnabled == enabled) return
+        val settings = _state.value.appSettings.copy(adFilterEnabled = enabled)
+        saveSettings(settings)
+        _state.update { it.copy(appSettings = settings) }
+    }
+
     fun updateSearchQuery(query: String) {
         _state.update { it.copy(searchQuery = query) }
     }

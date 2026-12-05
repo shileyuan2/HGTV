@@ -130,10 +130,14 @@ fun PlayerScreen(
         }
         val adBlockFactory = AdBlockDataSourceFactory(
             upstreamFactory = resolvingFactory,
-            enabled = { true },
+            // 开关是设置项，读最新的状态；player 只建一次，不能捕获初始值。
+            enabled = { actions.state.value.appSettings.adFilterEnabled },
             onFiltered = { result ->
                 if (result.blocks > 0) {
                     val text = HlsAdFilter.describe(result.blocks, result.seconds)
+                    com.tvbox.app.conflux.ConfluxLog.add(
+                        "广告过滤：去掉 ${result.segments} 段 / ${result.seconds.toInt()} 秒",
+                    )
                     mainHandler.post {
                         adBlockNotice = "本片$text"
                         adBlockNonce++

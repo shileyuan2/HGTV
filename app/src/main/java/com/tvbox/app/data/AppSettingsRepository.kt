@@ -1,4 +1,4 @@
-﻿package com.tvbox.app.data
+package com.tvbox.app.data
 
 import android.content.Context
 import com.tvbox.app.domain.AiModelConfig
@@ -46,6 +46,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             confluxSourcesEnabled = prefs.getBoolean(KEY_CONFLUX_SOURCES_ENABLED, true),
             favoriteApiLineIds = readFavoriteApiLineIds(),
             disabledApiLineIds = readStringList(KEY_DISABLED_API_LINE_IDS),
+            adFilterEnabled = prefs.getBoolean(KEY_AD_FILTER_ENABLED, true),
             tvSources = runCatching {
                 json.decodeFromString<TvSourceSettings>(prefs.getString(KEY_TV_SOURCES, "{}").orEmpty())
             }.getOrDefault(TvSourceSettings()),
@@ -59,6 +60,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             confluxSourcesEnabled = raw.confluxSourcesEnabled,
             favoriteApiLineIds = raw.favoriteApiLineIds,
             disabledApiLineIds = raw.disabledApiLineIds,
+            adFilterEnabled = raw.adFilterEnabled,
             tvSources = raw.tvSources,
         )
         saveSettings(sanitized)
@@ -75,6 +77,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putBoolean(KEY_CONFLUX_SOURCES_ENABLED, settings.confluxSourcesEnabled)
             .putString(KEY_FAVORITE_API_LINE_IDS, json.encodeToString(settings.favoriteApiLineIds))
             .putString(KEY_DISABLED_API_LINE_IDS, json.encodeToString(settings.disabledApiLineIds))
+            .putBoolean(KEY_AD_FILTER_ENABLED, settings.adFilterEnabled)
             .putString(KEY_THEME, settings.theme.storageKey)
             .putString(KEY_FONT_SCALE, settings.fontScale.storageKey)
             .putString(KEY_AI_PROVIDER_ID, settings.aiProviderId)
@@ -132,6 +135,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_CONFLUX_SOURCES_ENABLED = "conflux_sources_enabled"
         const val KEY_FAVORITE_API_LINE_IDS = "favorite_api_line_ids"
         const val KEY_DISABLED_API_LINE_IDS = "disabled_api_line_ids"
+        const val KEY_AD_FILTER_ENABLED = "ad_filter_enabled"
         const val KEY_THEME = "theme"
         const val KEY_FONT_SCALE = "font_scale"
         const val KEY_AI_PROVIDER_ID = "ai_provider_id"

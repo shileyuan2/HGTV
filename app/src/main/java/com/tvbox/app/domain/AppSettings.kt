@@ -23,6 +23,8 @@ data class AppSettings(
     val deviceMode: DeviceMode = DeviceMode.Television,
     val defaultIntroSkipSeconds: Int = 0,
     val introSkipOverrides: Map<String, Int> = emptyMap(),
+    /** 过滤源内贴片广告：播放时改写 m3u8 清单，剔掉注入的广告分片。 */
+    val adFilterEnabled: Boolean = true,
     val tvSources: TvSourceSettings = TvSourceSettings(),
 )
 
