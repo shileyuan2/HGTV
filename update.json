@@ -1,15 +1,14 @@
 {
-  "versionCode": 54,
-  "versionName": "1.0.53",
-  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.53/apk/hgtv.apk",
-  "apkSha256": "04f96c5bd5ad2bd164801e28180ec8da2e15c0d8596fa86263daca8ff50c6120",
+  "versionCode": 55,
+  "versionName": "1.0.54",
+  "apkUrl": "https://raw.githubusercontent.com/shileyuan2/HGTV/v1.0.54/apk/hgtv.apk",
+  "apkSha256": "b39ee5e9c0c5a3dc8c32a986fa3f409649483587aefc8853bfdf829732b65638",
   "apkSize": 5245439,
   "force": false,
-  "notes": "自定义源/扩展包单条开关在电视上可用（OK 开关，右移删除）",
+  "notes": "播放中插广告屏蔽：识别并剔除非正片目录、被 discontinuity 包裹的贴片分片，播放前提示已屏蔽条数",
   "changelog": [
-    "自定义视频源管理：整条按 OK 开启/关闭，关掉的源不参与首页和搜索",
-    "同一页按右方向键移到「删除」按 OK 可删掉这一条，不会再误触",
-    "扩展源（Conflux 包）列表同样处理：OK 切开关、右移删除",
-    "手机端点整条或点开关都能切换，点「删除」才删除"
+    "新增：播放时自动屏蔽插入正片中的贴片广告（澳门葡京类），播放前顶部提示「本片已屏蔽 N 条广告（M 秒）」",
+    "原理：转码系统把另一部片子的切片拼进 m3u8，用 EXT-X-DISCONTINUITY 包住且目录不同；在数据源层剔除这些分片，播放器时间轴保持连续，进度条/续播不受影响",
+    "仅处理点播流（含 EXT-X-ENDLIST），直播流不动；宁可漏检不误删正片"
   ]
 }
