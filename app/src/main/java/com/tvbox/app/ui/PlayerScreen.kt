@@ -72,6 +72,8 @@ import com.tvbox.app.domain.IntroSkipPolicy
 import com.tvbox.app.domain.introSkipKey
 import com.tvbox.app.domain.introSkipSeconds
 import com.tvbox.app.domain.SlowBufferReason
+import com.tvbox.app.playback.AdBlockDataSourceFactory
+import com.tvbox.app.playback.HlsAdFilter
 import com.tvbox.app.ui.components.ErrorState
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -105,6 +107,9 @@ fun PlayerScreen(
     val initialScreenBrightness = remember(activity) {
         activity?.window?.attributes?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
     }
+    var adBlockNotice by remember { mutableStateOf<String?>(null) }
+    var adBlockNonce by remember { mutableIntStateOf(0) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val player = remember {
         // 采集站的切片常带防盗链：默认 UA 是 ExoPlayer，很多站直接 403。
         // 这里统一换成浏览器 UA，并按分片域名补 Referer；再给分片加载多几次重试，
@@ -123,7 +128,20 @@ fun PlayerScreen(
                 },
             )
         }
-        val mediaSourceFactory = DefaultMediaSourceFactory(resolvingFactory)
+        val adBlockFactory = AdBlockDataSourceFactory(
+            upstreamFactory = resolvingFactory,
+            enabled = { true },
+            onFiltered = { result ->
+                if (result.blocks > 0) {
+                    val text = HlsAdFilter.describe(result.blocks, result.seconds)
+                    mainHandler.post {
+                        adBlockNotice = "本片$text"
+                        adBlockNonce++
+                    }
+                }
+            },
+        )
+        val mediaSourceFactory = DefaultMediaSourceFactory(adBlockFactory)
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(SEGMENT_RETRY_COUNT))
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(mediaSourceFactory)
@@ -502,6 +520,12 @@ fun PlayerScreen(
     }
     LaunchedEffect(resumeFailed, controlsVisible) {
         if (resumeFailed && !controlsVisible) retryFocus.requestPlayerControlFocus()
+    }
+
+    LaunchedEffect(adBlockNonce) {
+        if (adBlockNotice == null) return@LaunchedEffect
+        delay(4_500L)
+        adBlockNotice = null
     }
 
     LaunchedEffect(playbackNotice) {
@@ -1049,6 +1073,33 @@ fun PlayerScreen(
                     .padding(bottom = 164.dp),
             )
         }
+        val adNotice = adBlockNotice
+        if (adNotice != null) {
+            AdBlockPrompt(
+                text = adNotice,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 40.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdBlockPrompt(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xE6102A1B))
+            .padding(horizontal = 22.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF6BE38A),
+        )
     }
 }
 
